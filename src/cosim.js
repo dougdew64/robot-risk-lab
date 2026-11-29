@@ -3,7 +3,7 @@
 // interface), with this code as the "master" that steps them together. Shared
 // by the browser worker and the Node tests. Plain JavaScript (checked by
 // TypeScript through JSDoc) so Node runs it as is. See
-// docs/real-controllers.md.
+// docs/real-controllers.html.
 //
 // The master follows FMI 3.0's calling sequence for a co-simulation FMU:
 //   fmi3InstantiateCoSimulation

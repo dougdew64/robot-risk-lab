@@ -22,7 +22,7 @@ const REPO_URL = "https://github.com/dougdew64/robot-risk-lab";
 // loads (design question 6). Every result says which versions it used.
 const VERSIONS: Record<string, string> = checkVersions(LIBRARY);
 
-// NASA-STD-7009B's credibility factors, and each robot model's dossier (docs/credibility.md).
+// NASA-STD-7009B's credibility factors, and each robot model's dossier (docs/credibility.html).
 const STANDARD = standardJson as Standard;
 const DOSSIER_BY_MODEL = dossiersByModel(DOSSIERS as Dossier[]);
 

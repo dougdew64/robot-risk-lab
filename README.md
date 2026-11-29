@@ -18,6 +18,30 @@ decisions, made by software. This project simulates autonomous robots in situati
 goes wrong, given their specifications and operating limits, and turns the results into evidence an
 underwriter can use.
 
+## Envisioning an IIRS
+
+When a new technology has brought risks insurers couldn't price, insurers have founded independent
+institutions to test it. Fire insurers backed Underwriters Laboratories (UL) in 1894, when
+electricity was the new risk. Auto insurers founded the
+[Insurance Institute for Highway Safety (IIHS)](https://www.iihs.org/), which crash-tests and rates
+cars, and whose sister organization, the Highway Loss Data Institute, analyzes claims by vehicle
+model.
+
+Autonomous robots look like the next such technology. This project tries to understand what the
+toolkit of an envisioned **IIRS, an Insurance Institute for Robot Safety**, would be: how it would
+write its tests, rate robots, check manufacturers' claims, and analyze losses. IIRS is a concept
+used to frame the project, not an existing organization. **IIHS is the primary precedent** the
+project learns from.
+
+| What an IIRS would do | Where this project is |
+|---|---|
+| Publish test protocols | Scenario models and their distributions, as an insurer's test suite |
+| Publish rating guidelines | The harm assessment and its versioned rating guidelines (placeholder values) |
+| Verify manufacturers' claims | Model dossiers, credibility reports and spot checks |
+| Test robots physically | Spot checks' physical tests (synthetic, for now) |
+| Analyze real losses, as the Highway Loss Data Institute does | Not yet |
+| Publish ratings for each robot model | Not yet |
+
 It runs [Rumoca](https://github.com/CogniPilot/rumoca), an open-source Modelica compiler and
 simulator written in Rust, **in the browser** through its published WebAssembly package
 [`@cognipilot/rumoca`](https://www.npmjs.com/package/@cognipilot/rumoca). Models are written in
@@ -39,14 +63,14 @@ Mobile robots typically pair "smart" navigation with a separate, safety-rated la
 robot whatever the navigation decides. A trustworthy safety layer limits how bad things can get,
 which makes that arrangement central to the risk analysis of autonomy.
 
-[`docs/autonomy.md`](docs/autonomy.md) discusses all of this in full, with the precedents from
+[`docs/autonomy.html`](https://dougdew64.github.io/robot-risk-lab/docs/autonomy.html) discusses all of this in full, with the precedents from
 automated driving and mobile robotics that the project learns from, and what the project's first
 autonomy example shows.
 
 Real robots run real controller software, in C or C++, often generated from Simulink. The project
 will simulate those controllers **compiled to WebAssembly**, coupled to a Modelica model of the
 robot's body, so a robot's real behaviour can be explored in the browser and studied at scale in
-Node.js. [`docs/real-controllers.md`](docs/real-controllers.md) describes that architecture, and a
+Node.js. [`docs/real-controllers.html`](https://dougdew64.github.io/robot-risk-lab/docs/real-controllers.html) describes that architecture, and a
 working prototype: a controller written in C runs in the demo page every 10 ms, alongside Rumoca
 simulating the robot's body.
 
@@ -87,10 +111,10 @@ can be run unchanged against every robot that is submitted to it.
 Others have solved closely related problems, and this project aims to learn from their experience,
 practices and standards as much as possible, rather than invent its own. In particular:
 
-- **[IIHS](https://www.iihs.org/)**, the Insurance Institute for Highway Safety, is funded by auto
-  insurers. It designs crash tests and rates vehicles against them, and its ratings feed into how
-  cars are insured. That is the closest precedent for insurers writing the tests that products are
-  evaluated against.
+- **[IIHS](https://www.iihs.org/)**, the Insurance Institute for Highway Safety, is **the primary
+  precedent**. It is funded by auto insurers, designs crash tests and rates vehicles against them,
+  and its ratings feed into how cars are insured: insurers writing the tests that products are
+  evaluated against, which is what an IIRS would do for robots.
 - **[Euro NCAP](https://www.euroncap.com/)**, the European New Car Assessment Programme,
   publishes versioned test protocols and assessment criteria ahead of time, so manufacturers know
   what they will be tested against.
@@ -113,10 +137,10 @@ practices and standards as much as possible, rather than invent its own. In part
   **ISO 21448** (safety of the intended functionality), and **UL 4600** (safety cases for
   autonomous products). Insurers have also begun analyzing autonomy directly, as in Swiss Re's
   study, with Waymo, of claims involving driverless vehicles. See
-  [`docs/autonomy.md`](docs/autonomy.md).
+  [`docs/autonomy.html`](https://dougdew64.github.io/robot-risk-lab/docs/autonomy.html).
 
 The open design questions, and the precedent each one draws on, are tracked in
-[`docs/design-questions.md`](docs/design-questions.md).
+[`docs/design-questions.html`](https://dougdew64.github.io/robot-risk-lab/docs/design-questions.html).
 
 ## Status today
 
@@ -168,7 +192,7 @@ The open design questions, and the precedent each one draws on, are tracked in
   factor's level against its threshold, gaps, placards and disclosure of what the results rely on.
   Spot checks, after Euro NCAP, compare a vendor's predictions with physical tests of runs chosen at
   random from a committed seed (demonstrated with synthetic test data). See
-  [`docs/credibility.md`](docs/credibility.md).
+  [`docs/credibility.html`](https://dougdew64.github.io/robot-risk-lab/docs/credibility.html).
 - [`src/models/EmergencyStop.mo`](src/models/EmergencyStop.mo) is the original single,
   self-contained model, kept as the simplest teaching example.
 
@@ -217,7 +241,7 @@ npm run dev       # the page, at the URL Vite prints
 npm run build     # type-check and production build into dist/
 npm run build:controllers   # recompile C controllers to WebAssembly (needs Clang with wasm32 support)
 npm run sweep -- src/plans/ExampleStudy.grid.json   # run a study plan in Node and print a summary
-npm run spotcheck -- predict | select | synthesize | compare   # spot checks (see docs/credibility.md)
+npm run spotcheck -- predict | select | synthesize | compare   # spot checks (see docs/credibility.html)
 ```
 
 The Rumoca WebAssembly module is about 38 MB (12 MB compressed), so the first load takes a moment.

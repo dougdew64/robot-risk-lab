@@ -6,7 +6,7 @@ model TwoLayerAMR
   // Autonomous mobile robots typically pair "smart" navigation software with
   // a simpler, safety-rated layer (for example, safety laser scanner fields)
   // that stops the robot whatever the navigation decides. See
-  // docs/autonomy.md.
+  // docs/autonomy.html.
   extends RiskLab.Interfaces.MobileRobot(
     speedLimit = 1.5, m = 600, bumperStiffness = 50000, contactArea = 0.01);
 

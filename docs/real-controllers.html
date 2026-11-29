@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot risk lab: Real robot controllers</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1d1f; --muted: #5d5d66; --line: #d9d6cf;
+    --card: #ffffff; --code-bg: #f2f0ea; --accent: #2457c5; --accent-soft: #e3ebfb;
+    --warm: #b4531a; --warm-soft: #fbeadf; --green: #237a4b; --green-soft: #e0f2e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b; --fg: #e8e6e1; --muted: #a2a0a8; --line: #3a3b41;
+      --card: #1f2024; --code-bg: #26272c; --accent: #84a9ff; --accent-soft: #24304a;
+      --warm: #f0a06a; --warm-soft: #3d2a1e; --green: #7fd1a1; --green-soft: #1d3327;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 0.4rem; }
+  h2 { font-size: 1.5rem; margin: 3.2rem 0 0.8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+  p, li { max-width: 70ch; }
+  a { color: var(--accent); }
+  .lede { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+  code { font: 0.88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; font-size: 0.85em; }
+  pre .c { color: var(--muted); }
+  .file { font-size: 0.85rem; color: var(--muted); margin: 1rem 0 -0.6rem; font-family: ui-monospace, Menlo, monospace; }
+  .note, .key {
+    border-left: 4px solid var(--accent); background: var(--accent-soft);
+    padding: 0.7rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0;
+  }
+  .key { border-color: var(--green); background: var(--green-soft); }
+  .note p, .key p { margin: 0.3rem 0; }
+  .label { font-weight: 650; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 650; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1.2rem; margin: 2rem 0; }
+  nav.toc ol { margin: 0.3rem 0; padding-left: 1.3rem; }
+  nav.toc li { margin: 0.15rem 0; }
+  figure { margin: 1.5rem 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 0.5rem; }
+  ol.steps > li { margin-bottom: 0.9rem; }
+  dl dt { font-weight: 650; margin-top: 0.9rem; }
+  dl dd { margin-left: 0; color: var(--fg); }
+  /* SVG colours follow the page theme */
+  svg text { fill: var(--fg); font-family: system-ui, sans-serif; }
+  svg .muted { fill: var(--muted); }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .frame { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .blue { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .warm { fill: var(--warm-soft); stroke: var(--warm); stroke-width: 1.5; }
+  svg .green { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.5; }
+  svg .wire { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  svg .wire-blue { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .area { fill: var(--accent-soft); }
+  svg .curve { stroke: var(--accent); stroke-width: 3; fill: none; }
+  svg .axis { stroke: var(--muted); stroke-width: 1.5; }
+  svg .guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+  svg .hit { stroke: var(--warm); stroke-width: 2; stroke-dasharray: 5 3; }
+  svg .dot { fill: var(--warm); }
+  svg .arrowhead { fill: var(--muted); }
+  svg .arrowhead-blue { fill: var(--accent); }
+  .docnav { font-size: 0.9rem; color: var(--muted); margin: 0.5rem 0 1.5rem; }
+</style>
+</head>
+<body>
+<main>
+<p class="docnav"><a href="../index.html">Live demo</a> · <a href="architecture.html">How it works (guide)</a> · <a href="autonomy.html">Autonomy</a> · <b>Real controllers</b> · <a href="design-questions.html">Design questions</a> · <a href="credibility.html">Credibility</a> · <a href="https://github.com/dougdew64/robot-risk-lab">Source on GitHub</a></p>
+<h1 id="real-robot-controllers">Real robot controllers</h1>
+<p>An autonomous robot&#39;s decisions are made by its controller software, so analyzing its risk means
+analyzing that software&#39;s behaviour (<a href="autonomy.html"><code>autonomy.html</code></a>). The example robots in this
+project are written entirely in Modelica, including their decision-making. Real robots aren&#39;t like
+that. This document describes how the project will
+simulate robots running their <strong>real controller software</strong>, what has been decided, and what is still
+to be tried.</p>
+<h2 id="the-architecture-software-in-the-loop">The architecture: software-in-the-loop</h2>
+<p>Real robot controllers are written in C or C++, often generated automatically from Simulink models.
+The established way to test such a controller in simulation is <strong>software-in-the-loop (SIL)</strong>: a
+model of the robot&#39;s physical body (the <em>plant</em>: mass, motors, brakes, sensors) is coupled to the
+real controller code. At each step, the controller reads the plant&#39;s sensor signals and writes
+actuator commands back. The car industry does this routinely.</p>
+<p>In this project:</p>
+<ul>
+<li><strong>The plant is a Modelica model, run by Rumoca.</strong></li>
+<li><strong>The controller is the vendor&#39;s real C/C++, compiled to WebAssembly.</strong></li>
+<li><strong>JavaScript coordinates the two</strong> (the <em>co-simulation master</em>): step the plant, read its sensor
+outputs, call the controller, apply its commands, repeat.</li>
+</ul>
+<p>Running real controllers <strong>in the browser is a goal</strong>, so anyone can explore a robot&#39;s real
+behaviour on a web page. Large safety studies, such as sweeps of thousands of runs, may run outside
+the browser instead. The same WebAssembly runs there too, under Node.js. This project already works
+that way: its Node tests run the very same Rumoca WebAssembly module that the browser page uses.</p>
+<h3 id="precedents">Precedents</h3>
+<ul>
+<li><strong>FMI (Functional Mock-up Interface)</strong> is the standard for exchanging simulation components
+between tools and organizations. A component is packaged as an <em>FMU</em>. Simulink can export
+controllers as FMUs, and hand-written C/C++ can be wrapped in the FMI interface. FMI&#39;s
+<em>co-simulation</em> mode is exactly the stepping arrangement described above.</li>
+<li><strong>SSP (System Structure and Parameterization)</strong>, a companion standard from the Modelica
+Association, describes how several FMUs are wired together and parameterized. That&#39;s close to
+what this project calls a <em>study</em>: a robot, a scenario, and how they&#39;re connected and configured.</li>
+<li><strong>ASAM OSI (Open Simulation Interface)</strong>, from automated driving, defines the data passed between
+scenario simulators, sensor models and driving functions: &quot;ground truth&quot; descriptions of the world,
+and the sensor data a sensor would produce from them. Its companion convention, <strong>OSMP</strong>, packages
+OSI components as FMUs. It&#39;s the closest precedent for this project&#39;s world interface, described
+below.</li>
+</ul>
+<h2 id="what-rumoca-can-do-today">What Rumoca can do today</h2>
+<p>Checked against Rumoca 0.10.4, the version this project uses:</p>
+<ul>
+<li><strong>It can&#39;t load an FMU.</strong> Its code-generation targets include C, Rust, CUDA, JAX and an export to
+<strong>eFMI</strong>, an FMI variant for embedded control code. Nothing in the package imports an FMU, so
+Rumoca can&#39;t itself be the co-simulation master.</li>
+<li><strong>It can be stepped from outside.</strong> The package&#39;s <code>WasmSimulationSession</code> class offers
+<code>step(dt)</code>, <code>set_input(name, value)</code> and <code>get(name)</code>, which is what a JavaScript master needs to
+drive the plant. The prototype below uses it.</li>
+</ul>
+<h2 id="the-browser-and-fmus">The browser and FMUs</h2>
+<p>An FMU normally contains <strong>native binaries</strong>, such as a Linux <code>.so</code> or a Windows <code>.dll</code>. A browser
+can&#39;t load native binaries. Compiling the controller to WebAssembly avoids the problem:</p>
+<ul>
+<li>Portable C, which Simulink&#39;s generated code usually is, compiles to WebAssembly with standard
+tools (for example Clang or Emscripten).</li>
+<li>FMI allows <em>source-code FMUs</em>, but supplying source code exposes the vendor&#39;s work. A vendor can
+instead compile to WebAssembly themselves and supply only the binary. That hides more, though not
+everything, because WebAssembly can be decompiled. See design question 5.</li>
+</ul>
+<h2 id="timing-is-part-of-the-physics">Timing is part of the physics</h2>
+<p>A real controller runs in discrete steps, for example every 10 ms, and takes time to compute each
+one. The plant is continuous. How the two are coupled, including the controller&#39;s sample rate, its
+computation delay and when its commands take effect, directly affects the robot&#39;s reaction time,
+which is safety-critical. The coupling must model that timing faithfully.</p>
+<h2 id="the-interface-in-two-levels">The interface, in two levels</h2>
+<p>Today&#39;s interface hands the robot <code>obstacleDistance</code>, a <em>perception result</em> that has already been
+worked out. That suits simplified behavioural models, but a real controller expects what its real
+sensors would produce: laser scan ranges, wheel encoder counts, inertial measurements. So the
+interface splits into two levels:</p>
+<ol>
+<li><strong>Inside the robot: defined by each vendor.</strong> The controller, the plant and the sensor models are
+wired through the robot&#39;s real input and output signals. Each vendor defines this for its own
+robot. Scenarios never see it.</li>
+<li><strong>Between robot and world: standardized by this project.</strong> What the scenario presents to the
+robot&#39;s sensors, and what the robot&#39;s body does in the world. To support real sensor models, this
+must be a <strong>description of the world</strong>: where objects and people are, their shapes, and how
+they&#39;re moving. The robot&#39;s own sensor models then work out what it would actually sense. ASAM
+OSI is the model to study.</li>
+</ol>
+<p>The current <code>obstacleDistance</code> interface stays as a deliberately <strong>low-fidelity level</strong>, useful for
+quick behavioural models and screening sweeps. The world-description level is added alongside it
+for robots with real controllers.</p>
+<pre><code>            ┌────────────────────────── robot (vendor) ──────────────────────────┐
+ scenario   │                                                                    │
+ (insurer)  │  sensor models ──signals──▶ controller (C/C++ → WebAssembly)       │
+   world ──▶│      ▲                                 │ commands                  │
+description │      │                                 ▼                           │
+            │      └───────────────── plant (Modelica, run by Rumoca)            │
+   ◀── body │                                                                    │
+     motion └────────────────────────────────────────────────────────────────────┘
+</code></pre>
+<h2 id="the-prototype">The prototype</h2>
+<p>The prototype runs the two-layer robot (navigation plus a safety layer, see
+<a href="autonomy.html"><code>autonomy.html</code></a>) with its decision-making written in C, in the browser and in Node.</p>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>The robot&#39;s body, the plant, in Modelica. Its acceleration is an <code>input</code>.</td>
+<td><code>ExampleRobots.ControlledAMR</code> in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/models/ExampleRobots/ControlledAMR.mo"><code>src/models/ExampleRobots/ControlledAMR.mo</code></a></td>
+</tr>
+<tr>
+<td>The controller in C: the same two layers as <code>ExampleRobots.TwoLayerAMR</code>, as discrete-time code, exporting FMI 3.0&#39;s co-simulation functions</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/controllers/ExampleTwoLayer/controller.c"><code>src/controllers/ExampleTwoLayer/controller.c</code></a></td>
+</tr>
+<tr>
+<td>The compiled controller, about 3 KB of WebAssembly, committed as a vendor would deliver it</td>
+<td><code>src/controllers/ExampleTwoLayer/controller.wasm</code> (rebuild with <code>npm run build:controllers</code>)</td>
+</tr>
+<tr>
+<td>The controller&#39;s model description: its variables (parameters, inputs, output, recorded events) by value reference, and its sample period, in the structure of FMI 3.0&#39;s <code>modelDescription.xml</code>, plus how it connects to a robot body</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/controllers/ExampleTwoLayer/modelDescription.json"><code>src/controllers/ExampleTwoLayer/modelDescription.json</code></a></td>
+</tr>
+<tr>
+<td>The co-simulation master, shared by the browser worker and Node</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/cosim.js"><code>src/cosim.js</code></a></td>
+</tr>
+<tr>
+<td>Tests</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/cosim.test.mjs"><code>tests/cosim.test.mjs</code></a>, and the browser tests</td>
+</tr>
+</tbody></table>
+<p>The master follows FMI 3.0&#39;s calling sequence for a co-simulation FMU. It instantiates the
+controller and sets its parameters during initialization. Then, every 10 ms, it reads the distance to
+the obstacle and the robot&#39;s speed from the plant, sets them as the controller&#39;s inputs
+(<code>fmi3SetFloat64</code>), reads the commanded acceleration (<code>fmi3GetFloat64</code>), applies it to the plant as an
+input, advances the plant 10 ms, and advances the controller (<code>fmi3DoStep</code>). On the demo page, choose the robot &quot;navigation plus safety layer,
+controller in C (WebAssembly)&quot;.</p>
+<h3 id="results">Results</h3>
+<p>The C controller is compared with the same logic written in Modelica, which has closed-form
+answers:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>All-Modelica (continuous)</th>
+<th>C controller, every 10 ms</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Person standing 6 m ahead, navigation working</td>
+<td>stops 1.000 m short</td>
+<td>stops 1.000 m short</td>
+</tr>
+<tr>
+<td>… with a navigation fault</td>
+<td>0.088 m short</td>
+<td>0.083 m short</td>
+</tr>
+<tr>
+<td>Person steps out 1.5 m ahead</td>
+<td>0.544 m short</td>
+<td>0.532 m short</td>
+</tr>
+<tr>
+<td>… with a navigation fault</td>
+<td>0.088 m short</td>
+<td>0.083 m short</td>
+</tr>
+<tr>
+<td>Person standing 6.005 m ahead, 2 m/s, navigation fault</td>
+<td>reaches the person at 1.265 m/s</td>
+<td>reaches the person at <strong>1.288 m/s</strong></td>
+</tr>
+</tbody></table>
+<p>The tests check that the two agree to within what 10 ms sampling explains, and check sampled
+results exactly against hand calculations. Each co-simulated run takes about 30–90 ms in Node.</p>
+<p><strong>Timing is part of the physics.</strong> A controller that acts every 10 ms notices a field violation up
+to one period late, and starts braking up to one period late. In the last row that adds about 2% to
+the impact speed. A real robot&#39;s controller period and computation delay belong in its model.</p>
+<h3 id="fmi-30s-interface">FMI 3.0&#39;s interface</h3>
+<p>The controller exports FMI 3.0&#39;s co-simulation functions (<code>fmi3InstantiateCoSimulation</code>,
+<code>fmi3EnterInitializationMode</code>, <code>fmi3SetFloat64</code>, <code>fmi3GetFloat64</code>, <code>fmi3DoStep</code>, <code>fmi3Terminate</code> and
+the rest), with FMI&#39;s signatures, and addresses its variables by <em>value reference</em>, as listed in its
+model description. A vendor who can export an FMU as C source should need little glue to deliver the
+same thing. The first version of the prototype used a small interface of the project&#39;s own; moving to
+FMI&#39;s changed none of the results.</p>
+<p>The controller&#39;s output depends directly on its inputs at the same instant, as a sampled controller&#39;s
+command does. So the master sets the inputs and then reads the output at the same communication
+point, before stepping. Commands still take effect with no computation delay, exactly as before.</p>
+<h3 id="what-the-prototype-taught-us">What the prototype taught us</h3>
+<ul>
+<li><strong>Rumoca&#39;s session follows FMI&#39;s rules.</strong> Once a model calls <code>terminate()</code>, the session moves to
+FMI&#39;s &quot;Terminated&quot; state and refuses every further read, so the final state can&#39;t be read. The
+scenarios therefore have a parameter, <code>endWhenRobotStops</code>, that the master turns off; the master
+ends the run itself after reading the final state. FMI itself appears to allow reading values
+after termination, so Rumoca may be stricter than the standard here. That is worth confirming
+and raising with Rumoca&#39;s developers.</li>
+<li><strong>Only top-level inputs can be supplied from outside.</strong> In Modelica, an <code>input</code> inside a component
+(such as the robot&#39;s <code>a_cmd</code>) is just an unconnected variable. The generated study therefore
+declares a top-level input for each controller command and connects it to the robot
+(<code>composeStudy</code>&#39;s <code>inputs</code> option).</li>
+<li><strong>Rumoca won&#39;t list a model&#39;s parameters while an input has no value.</strong> For listing, the study
+ties the command to zero instead (<code>holdInputsAtZero</code>). The list doesn&#39;t depend on it.</li>
+<li><strong>Floating-point time needs care.</strong> Sample times are sums of 0.01, so 3.57 can arrive as
+3.5699999…, delaying an action by a whole period. The controller compares times with a small
+tolerance. Real controllers often count ticks instead.</li>
+<li><strong>Tiny controllers are inlined.</strong> Vite embeds a WebAssembly file under 4 KB in the JavaScript as
+a data URL; a real controller would be served as its own file. The code is the same either way.</li>
+</ul>
+<h3 id="limitations-and-next-steps">Limitations, and next steps</h3>
+<ul>
+<li>The controller has one output, and the master supports only that. Real controllers have many.</li>
+<li>Commands take effect at the instant they&#39;re computed. Computation delay isn&#39;t modelled yet.</li>
+<li>The controller is still fed <code>obstacleDistance</code>, the low-fidelity perception result. Real
+controllers need simulated sensor data, which depends on the world-description interface.</li>
+<li>The controller follows FMI 3.0&#39;s function names, signatures and calling sequence, but it is not a
+complete FMU: it is a bare WebAssembly module rather than a zipped FMU archive, its model
+description is JSON rather than XML, it allows only one instance, it ignores logging callbacks, and
+it exports one function FMI doesn&#39;t define (<code>rrl_buffer</code>, a scratch area for the arrays FMI passes
+by pointer, because a freestanding C module has no memory allocator).</li>
+</ul>
+</main>
+</body>
+</html>

@@ -1,0 +1,536 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot risk lab: Design questions</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1d1f; --muted: #5d5d66; --line: #d9d6cf;
+    --card: #ffffff; --code-bg: #f2f0ea; --accent: #2457c5; --accent-soft: #e3ebfb;
+    --warm: #b4531a; --warm-soft: #fbeadf; --green: #237a4b; --green-soft: #e0f2e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b; --fg: #e8e6e1; --muted: #a2a0a8; --line: #3a3b41;
+      --card: #1f2024; --code-bg: #26272c; --accent: #84a9ff; --accent-soft: #24304a;
+      --warm: #f0a06a; --warm-soft: #3d2a1e; --green: #7fd1a1; --green-soft: #1d3327;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 0.4rem; }
+  h2 { font-size: 1.5rem; margin: 3.2rem 0 0.8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+  p, li { max-width: 70ch; }
+  a { color: var(--accent); }
+  .lede { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+  code { font: 0.88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; font-size: 0.85em; }
+  pre .c { color: var(--muted); }
+  .file { font-size: 0.85rem; color: var(--muted); margin: 1rem 0 -0.6rem; font-family: ui-monospace, Menlo, monospace; }
+  .note, .key {
+    border-left: 4px solid var(--accent); background: var(--accent-soft);
+    padding: 0.7rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0;
+  }
+  .key { border-color: var(--green); background: var(--green-soft); }
+  .note p, .key p { margin: 0.3rem 0; }
+  .label { font-weight: 650; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 650; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1.2rem; margin: 2rem 0; }
+  nav.toc ol { margin: 0.3rem 0; padding-left: 1.3rem; }
+  nav.toc li { margin: 0.15rem 0; }
+  figure { margin: 1.5rem 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 0.5rem; }
+  ol.steps > li { margin-bottom: 0.9rem; }
+  dl dt { font-weight: 650; margin-top: 0.9rem; }
+  dl dd { margin-left: 0; color: var(--fg); }
+  /* SVG colours follow the page theme */
+  svg text { fill: var(--fg); font-family: system-ui, sans-serif; }
+  svg .muted { fill: var(--muted); }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .frame { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .blue { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .warm { fill: var(--warm-soft); stroke: var(--warm); stroke-width: 1.5; }
+  svg .green { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.5; }
+  svg .wire { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  svg .wire-blue { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .area { fill: var(--accent-soft); }
+  svg .curve { stroke: var(--accent); stroke-width: 3; fill: none; }
+  svg .axis { stroke: var(--muted); stroke-width: 1.5; }
+  svg .guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+  svg .hit { stroke: var(--warm); stroke-width: 2; stroke-dasharray: 5 3; }
+  svg .dot { fill: var(--warm); }
+  svg .arrowhead { fill: var(--muted); }
+  svg .arrowhead-blue { fill: var(--accent); }
+  .docnav { font-size: 0.9rem; color: var(--muted); margin: 0.5rem 0 1.5rem; }
+</style>
+</head>
+<body>
+<main>
+<p class="docnav"><a href="../index.html">Live demo</a> · <a href="architecture.html">How it works (guide)</a> · <a href="autonomy.html">Autonomy</a> · <a href="real-controllers.html">Real controllers</a> · <b>Design questions</b> · <a href="credibility.html">Credibility</a> · <a href="https://github.com/dougdew64/robot-risk-lab">Source on GitHub</a></p>
+<h1 id="design-questions">Design questions</h1>
+<p>This project is motivated by the new challenges of analyzing risk when robots are autonomous
+(<a href="autonomy.html"><code>autonomy.html</code></a>). Robot models (contributed by robot vendors) and scenario models
+(contributed by insurers, as a risk-analysis test suite) are separate but combined for simulation. That raises six questions. This
+file records, for each one, what the project does today, which precedents to learn from, and what is
+still open. Decisions marked <strong>provisional</strong> were made to get the first steps working and are
+expected to change. The project&#39;s focus on autonomy (<a href="autonomy.html"><code>autonomy.html</code></a>) bears on every
+question; each section notes how.</p>
+<h2 id="what-exists">What exists</h2>
+<ul>
+<li><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/models/RiskLab/"><code>src/models/RiskLab/</code></a>: the shared interface,
+<code>RiskLab.Interfaces.MobileRobot</code>, version 0.1.</li>
+<li><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/models/ExampleRobots/"><code>src/models/ExampleRobots/</code></a>: three example
+robots. <code>SimpleAMR</code> brakes once an obstacle is within sensor range. <code>TwoLayerAMR</code> has navigation
+plus a separate safety layer, and a navigation fault can be injected. <code>ControlledAMR</code> is a robot
+body driven by a controller in C, compiled to WebAssembly.</li>
+<li><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/models/ExampleScenarios/"><code>src/models/ExampleScenarios/</code></a>: two
+example scenarios. In <code>PersonAhead</code>, a person stands in the robot&#39;s path. In <code>PersonStepsOut</code>, a
+person steps suddenly into it.</li>
+<li><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.js"><code>src/study.js</code></a>: composes a study as
+<code>model Study extends &lt;scenario&gt;(redeclare model RobotModel = &lt;robot&gt;); end Study;</code>.</li>
+</ul>
+<p>The mechanism is standard Modelica: the interface is a <code>partial model</code>, a robot <code>extends</code> it, and a
+scenario holds the robot in a <code>replaceable model RobotModel</code> slot that a study fills with
+<code>redeclare</code>. Rumoca 0.10.4 supports all of this; <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/study.test.mjs"><code>tests/study.test.mjs</code></a>
+checks the results against closed-form answers.</p>
+<hr>
+<h2 id="1-how-detailed-is-the-interface">1. How detailed is the interface?</h2>
+<p>What passes between a robot and a scenario. It is the hardest decision to change later, because
+every robot and every scenario depends on it.</p>
+<p><strong>Today (provisional).</strong> <code>MobileRobot</code> 0.2 is one-dimensional: a robot moving along a straight path.</p>
+<table>
+<thead>
+<tr>
+<th>Direction</th>
+<th>Variables</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Scenario → robot</td>
+<td><code>obstacleDistance</code>: distance along the path to the nearest obstacle ahead</td>
+</tr>
+<tr>
+<td>Operator&#39;s configuration</td>
+<td><code>speedLimit</code>: the robot travels at it, and every scenario starts the robot at it (question 3)</td>
+</tr>
+<tr>
+<td>Robot → scenario and assessment</td>
+<td><code>x</code>, <code>v</code>: distance travelled and speed; <code>m</code>: mass; <code>bumperStiffness</code>, <code>contactArea</code>: its front contact surface, for contact force and pressure (question 2)</td>
+</tr>
+</tbody></table>
+<p><strong>Decided: two levels.</strong> Real robots run real controller software (C/C++, often generated from
+Simulink), which expects what real sensors produce, not a perception result. So the interface splits
+in two (<a href="real-controllers.html"><code>real-controllers.html</code></a>):</p>
+<ol>
+<li><strong>Inside the robot, defined by each vendor:</strong> controller, plant and sensor models wired through
+the robot&#39;s real input and output signals. Scenarios never see this level.</li>
+<li><strong>Between robot and world, standardized by this project:</strong> a <em>description of the world</em> (where
+objects and people are, their shapes and how they move) that the robot&#39;s own sensor models turn
+into sensor data, plus the robot body&#39;s motion in return.</li>
+</ol>
+<p>Today&#39;s <code>obstacleDistance</code> interface stays as a deliberately low-fidelity level, for quick
+behavioural models and screening sweeps.</p>
+<p><strong>Prototype.</strong> <code>ExampleRobots.ControlledAMR</code> is a plant whose acceleration is an <code>input</code>, driven by
+a controller written in C and compiled to WebAssembly. Its controller still reads
+<code>obstacleDistance</code>, so level 2 is not yet exercised; level 1 is the controller&#39;s manifest
+(inputs from <code>robot.obstacleDistance</code> and <code>robot.v</code>, output to <code>a_cmd</code>).</p>
+<p><strong>Precedents to study.</strong> ASAM OSI (Open Simulation Interface), which defines world &quot;ground truth&quot;
+and sensor data for automated-driving simulation, and is the closest model for level 2. FMI, for how
+component interfaces are declared and versioned. SSP, for how components are wired into a system.
+ASAM OpenSCENARIO, for how a scenario describes a world without describing the vehicle under test.</p>
+<p><strong>Open.</strong></p>
+<ul>
+<li>What the world description contains first: two-dimensional motion, shapes and footprints, moving
+people, occlusion?</li>
+<li>How much of OSI to adopt directly, rather than imitate.</li>
+<li>Separate interfaces per robot type (mobile robots, arms, delivery robots), or one general
+interface?</li>
+<li>How interface versions are managed. <code>RiskLab</code> carries <code>annotation(version = &quot;0.1.0&quot;)</code>, but nothing
+checks it yet.</li>
+<li>The convention that every scenario names its slot <code>RobotModel</code> is part of the contract, but is
+written down only here.</li>
+</ul>
+<p><strong>Autonomy.</strong> Today a robot senses only the distance to the nearest obstacle, and perception is
+modelled inside the robot (the navigation fault is a robot parameter). Autonomy needs richer
+perception inputs, scenarios with agents that respond to the robot, and perhaps a way for a
+scenario or test protocol to require a fault: &quot;run this test with navigation failed&quot;.</p>
+<h2 id="2-who-owns-the-harm-calculation">2. Who owns the harm calculation?</h2>
+<p><strong>Decided: follow IIHS, measure then rate.</strong> IIHS separates <em>measuring</em> from <em>rating</em>, and the
+testing body owns both. A test protocol defines the test and the instrumented dummies, which record
+physical measurements by body region. Separate, published, versioned <em>rating guidelines</em> turn the
+measurements into ratings (Good, Acceptable, Marginal, Poor), with boundaries tied to injury
+reference values. A body region&#39;s rating is its worst single measure. This project follows the same
+structure:</p>
+<ol>
+<li><strong>Scenarios are the test protocols, and they measure.</strong> They record contact speed, the body
+region struck, the closest approach, and safety-layer interventions. They don&#39;t rate.</li>
+<li><strong>A shared, versioned assessment</strong> holds the body-region data and the contact calculation. <strong>Separate rating guidelines</strong> turn measurements
+into ratings per body region, worst measure wins. Both belong to the testing side, not to robot
+vendors and not to individual scenarios.</li>
+<li><strong>The robot interface gains contact properties</strong> (for example, bumper stiffness and contact
+area) alongside mass, because contact force depends on them.</li>
+</ol>
+<p><strong>Decided: move toward the standards&#39; criteria.</strong> ISO/TS 15066, now incorporated into ISO
+10218-2:2025, gives the accepted method for robot–human contact. Each body region has a maximum
+permissible force and pressure, an effective mass and an effective stiffness. The contact is treated
+as an inelastic collision with the body region acting as a spring, giving a permissible energy of
+F²/2k and from it a maximum permissible contact speed. Three cautions, to be stated wherever the
+criteria appear:</p>
+<ul>
+<li><strong>The values are placeholders.</strong> The project doesn&#39;t have access to the text of ISO/TS 15066 or
+ISO 10218-2:2025, and the published summaries can&#39;t be relied on for the numbers. Every value
+must be marked as a placeholder until checked against the standard.</li>
+<li><strong>Applying it to mobile robots is an extrapolation.</strong> ISO 10218-2:2025 excludes robots on mobile
+platforms. How ANSI/A3 R15.08 treats contact with a person hasn&#39;t been established.</li>
+<li><strong>The standard describes its limits as preliminary</strong>, based on a literature survey.</li>
+</ul>
+<p><strong>Decided: near misses are a separate, labelled surrogate measure.</strong> IIHS doesn&#39;t count near misses:
+its crash ratings measure injury. Its crash <em>prevention</em> tests grade outcomes short of harm, by
+whether the vehicle avoids a collision or reduces its speed before it. NHTSA and naturalistic
+driving research (SHRP2) do count near-crashes, as surrogates for crashes, which are 10–15 times
+rarer. NHTSA cautions that analyses mixing crashes and near-crashes underestimate how much a factor
+raises crash risk, and that the most severe near-crashes are the best surrogates. So:</p>
+<ul>
+<li>Each run is classified in the style of IIHS&#39;s crash prevention tests: <strong>avoided</strong>, <strong>mitigated</strong>
+(contact at reduced speed) or <strong>not mitigated</strong>.</li>
+<li>Near-miss measures (closest approach, safety-layer interventions) are recorded separately and
+labelled as surrogates, never mixed into harm.</li>
+</ul>
+<p><strong>Implemented.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>Where</th>
+<th>IIHS counterpart</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Measurements: contact speed (<code>impactSpeed</code>), distance to the person over time (<code>gap</code>)</td>
+<td>each scenario model</td>
+<td>the test protocol and its instrumented dummy</td>
+</tr>
+<tr>
+<td>Body region struck</td>
+<td>each scenario&#39;s annotation <code>__RiskLab(bodyRegion = ...)</code></td>
+<td>the protocol&#39;s choice of dummy</td>
+</tr>
+<tr>
+<td>Body-region effective masses and stiffnesses (<strong>placeholders</strong>)</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/assessment/body-regions.json"><code>src/assessment/body-regions.json</code></a></td>
+<td>dummy and injury research</td>
+</tr>
+<tr>
+<td>Contact force and pressure from the measurements, closest approach, outcome category</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/assessment.js"><code>src/assessment.js</code></a></td>
+<td>criteria computed from dummy readings, such as HIC from accelerations</td>
+</tr>
+<tr>
+<td>Limits, rating boundaries, near-miss threshold (<strong>placeholders</strong>)</td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/assessment/rating-guidelines.json"><code>src/assessment/rating-guidelines.json</code></a>, versioned</td>
+<td>the rating guidelines</td>
+</tr>
+</tbody></table>
+<ul>
+<li>The contact model is ISO/TS 15066&#39;s transient-contact method: an inelastic collision with the body
+region and the robot&#39;s bumper as springs in series, giving a peak force of v·√(μk), where μ is the
+reduced mass and k the combined stiffness.</li>
+<li><strong>The rating guidelines are a data file applied after the run</strong>, not Modelica, as IIHS&#39;s are a
+separate document from its test protocols.</li>
+<li>Ratings use boundaries at 0.8, 1.0 and 1.2 times each limit. Following IIHS, the
+Acceptable/Marginal boundary is the limit itself, and a value on a boundary gets the better rating.</li>
+<li>A run without contact whose closest approach is 0.5 m or less is a near miss (a placeholder
+threshold). Safety-layer interventions are read from <code>robot.t_safetyTrip</code>, when the robot has one.</li>
+<li>The page shows each run&#39;s assessment, with a placeholder notice. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/assessment.test.mjs"><code>tests/assessment.test.mjs</code></a>
+checks the arithmetic against hand calculations.</li>
+</ul>
+<p><strong>Open.</strong></p>
+<ul>
+<li>Real values from ISO/TS 15066 or ISO 10218-2:2025, and whether R15.08 or another mobile-robot
+standard should replace the extrapolation.</li>
+<li>Whether a scenario should strike several body regions, or let a sweep vary the region.</li>
+<li>How scenarios declare their measurements, so the assessment doesn&#39;t look them up by name.</li>
+</ul>
+<p><strong>Sources.</strong> <a href="https://iihs.org/media/6e36bcef-fcdd-4a22-a2b2-cf9390b6ff6c/zVAeaQ/Ratings/Protocols/current/Moderate%202.0%20Rating%20guidelines%20Phase%202_FINAL_May2024.pdf">IIHS moderate overlap 2.0 rating guidelines</a>;
+<a href="https://iihs.org/ratings/about-our-tests/front-crash-prevention-pedestrian">IIHS pedestrian front crash prevention</a>;
+<a href="https://www.nhtsa.gov/sites/nhtsa.gov/files/documents/dot_hs_811_382.pdf">NHTSA DOT HS 811 382, near-crashes as crash surrogates</a>;
+<a href="https://www.iso.org/standard/73934.html">ISO 10218-2:2025</a>;
+<a href="https://www.automate.org/tech-papers/iso-ts-15066-explained">A3, ISO/TS 15066 explained</a>.</p>
+<h2 id="3-who-states-which-uncertainties">3. Who states which uncertainties?</h2>
+<p>Sweeps vary parameters and initial conditions across their plausible ranges. Each range has an
+owner.</p>
+<p><strong>Decided: three owners, each in a separate file, kept apart from the models.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Owner</th>
+<th>States</th>
+<th>Example</th>
+<th>Precedent</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>Insurer</strong> (the test suite)</td>
+<td>Distributions over <strong>scenario</strong> parameters</td>
+<td>step-out gap uniform from 0.5 to 3 m</td>
+<td>OpenSCENARIO&#39;s parameter value distribution files; Euro NCAP&#39;s robustness layers</td>
+</tr>
+<tr>
+<td><strong>Robot vendor</strong></td>
+<td>The robot&#39;s specifications, <strong>with tolerances</strong>, and which settings an operator may configure, within what limits</td>
+<td>braking 2.0 ± 0.2 m/s²</td>
+<td>a datasheet. These are <em>claims</em>; see question 4</td>
+</tr>
+<tr>
+<td><strong>Operator</strong> (the insured)</td>
+<td><strong>Configuration</strong>: speed limit, payload, safety-field settings</td>
+<td>speed limit 1.5 m/s</td>
+<td>the operational design domain: what they actually run</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>Models declare what is physically valid</strong> (<code>min</code>, <code>max</code>). <strong>The files declare what to test.</strong>
+This follows ASAM OpenSCENARIO, whose distribution file is separate from, and refers to, the
+scenario file. SSP likewise keeps parameter values in separate files from the system they
+configure.</li>
+<li><strong>The robot&#39;s speed is the operator&#39;s configuration, not the scenario&#39;s.</strong> An insurer&#39;s test
+shouldn&#39;t decide how fast the insured&#39;s robot drives. The robot&#39;s speed limit moves into the
+robot interface, and scenarios start the robot at that speed.</li>
+<li><strong>A study plan combines the three files</strong>, with the method, the number of runs and the random
+seed. In automated driving&#39;s terms (from the PEGASUS project), a scenario model with parameter
+ranges is a <em>logical scenario</em>, and each run of a plan is a <em>concrete scenario</em>.</li>
+</ul>
+<p><strong>Decided: the plan format follows OpenSCENARIO&#39;s distribution vocabulary, in JSON.</strong> Distributions
+are <strong>deterministic</strong> (<code>DistributionRange</code>, <code>DistributionSet</code>) or <strong>stochastic</strong>
+(<code>UniformDistribution</code>, <code>NormalDistribution</code>, <code>ProbabilityDistributionSet</code>, ...), as in
+OpenSCENARIO XML&#39;s parameter value distribution file. A seed and number of runs are set once for the
+whole plan.</p>
+<p><strong>Methods.</strong> Grids and random sampling come straight from OpenSCENARIO. Searching for failures, and
+estimating how rare they are, isn&#39;t standardized; it will be the project&#39;s own addition, built on the
+same plan format.</p>
+<p><strong>Autonomy.</strong> The two-layer example shows why operator settings belong in the analysis: the same
+protective field that stops the robot in time at 1.5 m/s fails at 2 m/s. Faults also become sweep
+dimensions (navigation working or failed), and sweeps should search for the worst cases, not only
+sample typical ones, because autonomy tends to fail in rare situations.</p>
+<p><strong>Implemented.</strong> <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/sweep.js"><code>src/sweep.js</code></a>, shared by the browser and Node.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Owner</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/plans/insurer/"><code>src/plans/insurer/</code></a></td>
+<td>insurer</td>
+<td><code>stepOutGap</code>: <code>UniformDistribution</code> from 0.5 to 3 m</td>
+</tr>
+<tr>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/plans/vendor/"><code>src/plans/vendor/</code></a></td>
+<td>robot vendor</td>
+<td><code>a_brake</code>: <code>NormalDistribution</code>, mean 2.0, variance 0.01, within 1.8 to 2.2; <code>configurable</code>: <code>speedLimit</code> from 0.3 to 2.0 m/s, ...</td>
+</tr>
+<tr>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/plans/operator/"><code>src/plans/operator/</code></a></td>
+<td>operator</td>
+<td><code>speedLimit</code>: 1.5; <code>m</code>: <code>UniformDistribution</code> from 550 to 750 kg</td>
+</tr>
+<tr>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/plans/"><code>src/plans/*.json</code></a></td>
+<td>whoever runs the study</td>
+<td>the three files, method, runs, seed</td>
+</tr>
+</tbody></table>
+<ul>
+<li><strong>Ownership is enforced.</strong> The insurer may set only scenario parameters. The vendor may set only
+robot parameters it hasn&#39;t left to operators. The operator may set only what the vendor lists as
+configurable, within the vendor&#39;s limits. Every value must also be within the model&#39;s <code>min</code> and
+<code>max</code>.</li>
+<li><strong>Deterministic plans</strong> run every combination of their values (a grid). <strong>Stochastic plans</strong> draw
+their samples from a seeded generator, so a plan always gives the same runs, in any browser or in
+Node.</li>
+<li>Every run is assessed (question 2) and the results summarized: outcome counts, body-region
+ratings, the worst contact, near misses and safety-layer interventions.</li>
+<li>Run a plan with <code>npm run sweep -- src/plans/ExampleStudy.grid.json</code>, or in the demo page&#39;s &quot;Study
+plans&quot; section. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/sweep.test.mjs"><code>tests/sweep.test.mjs</code></a> checks the expansion, the
+ownership rules and spot runs against hand calculations.</li>
+</ul>
+<p><strong>Open.</strong></p>
+<ul>
+<li>Joint distributions: parameters that vary together, which OpenSCENARIO calls multi-parameter
+distributions.</li>
+<li>Fault injection as a sweep dimension. A fault such as <code>navFault</code> is a robot parameter today, so
+only the vendor&#39;s file could vary it, though it&#39;s a test condition (see question 1).</li>
+<li>Searching for failures, and estimating how rare they are.</li>
+<li>Where operator configuration comes from in practice: a policy application, or data from the
+robot&#39;s fleet management system.</li>
+</ul>
+<p><strong>Sources.</strong> <a href="https://openscenario.asam.net/ASAM_OpenSCENARIO_XML/latest/09_reuse_mechanisms/09_03_parameter_distribution.html">ASAM OpenSCENARIO XML, parameter value distribution file</a>;
+<a href="https://elib.dlr.de/196996/1/INSIGHT%20-%202023%20-%20Neurohr.pdf">PEGASUS scenario levels (DLR)</a>;
+<a href="https://static.nhtsa.gov/esv/pdf/ESV/Proceedings/28/ESV26-256.pdf">Euro NCAP robustness layers (ESV26-256)</a>.</p>
+<h2 id="4-trust-and-model-credibility">4. Trust and model credibility</h2>
+<p>A vendor&#39;s model of its own robot may be optimistic.</p>
+<p><strong>Status: implemented, in four stages.</strong> Stage 1 is done: NASA-STD-7009B has been read, and
+its definitions are recorded in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility/nasa-std-7009b.json"><code>src/credibility/nasa-std-7009b.json</code></a>.
+Stage 2 is done: robot models can have a dossier with their capability assessment, checked by
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.js"><code>src/credibility.js</code></a>, with an example for <code>TwoLayerAMR</code>. Stage 3 is done:
+an insurer&#39;s contexts of use set thresholds, study plans carry results assessments, and results
+come with a credibility report (levels against thresholds, gaps, placards, disclosure).
+Stage 4 is done: spot checks select runs at random from a committed seed, compare measurements with
+the vendor&#39;s predictions, and record the outcome as validation evidence, demonstrated with synthetic
+test data. <a href="credibility.html"><code>credibility.html</code></a> explains all four.</p>
+<p><strong>Today.</strong> Nothing beyond the project&#39;s own tests, which check that the simulation is computed
+correctly, not that a model matches a real robot.</p>
+<p><strong>Precedents.</strong></p>
+<ul>
+<li><strong>ASME V&amp;V 40</strong> (credibility of computational models, relied on by the FDA for medical devices)
+is <em>risk-informed</em>: the evidence a model needs depends on how much the model influences a decision
+and the consequence of a wrong decision, for a stated question and <em>context of use</em>. It covers
+physics models, not AI statistical models.</li>
+<li><strong>NASA-STD-7009B</strong> (2024) assesses credibility in two separate assessments: the model&#39;s
+<em>capability</em> (five factors, done by its release) and the <em>results</em> of a particular use (six
+factors). Each factor has levels 0 to 4 with written definitions, and factors are not to be
+combined. The standard sets no required levels; users set thresholds, guided by <em>criticality</em>
+(the consequence of a wrong decision combined with the model&#39;s influence on it). Its earlier
+versions had a single eight-factor scale, which the research summary first described; reading
+version B itself corrected that.</li>
+<li><strong>Euro NCAP&#39;s virtual testing</strong> accepts manufacturers&#39; own simulation results. Manufacturers
+qualify their models against physical tests and submit a dossier; Euro NCAP picks scenarios at
+random for physical verification and compares them using defined metrics; a failed comparison
+means the manufacturer must re-simulate. Dummy models must pass prescribed qualification
+procedures.</li>
+<li><strong>UL 4600</strong> requires a <em>safety case</em> (claims, argument and evidence), checked by self-assessment
+and then independent assessment.</li>
+<li><strong>ASOP 56</strong>, the US actuarial standard on modelling, covers an actuary relying on a model developed
+by others: they must be satisfied with its integrity, disclose the reliance, and manage model risk
+through testing, output validation, review by another professional, and governance.</li>
+</ul>
+<p><strong>Decided: five parts, each from a precedent.</strong></p>
+<ol>
+<li><strong>A dossier for each robot model</strong> (Euro NCAP&#39;s dossier; UL 4600&#39;s safety case). The vendor
+supplies a file beside its specifications, recording which software version the model represents,
+the evidence that it matches the real robot (physical tests compared with predictions), and its
+assumptions, known limitations and operational design domain.</li>
+<li><strong>Credibility assessed with NASA-STD-7009B&#39;s two assessments</strong>, each factor with a level and the
+evidence behind it, using the standard&#39;s level definitions as written. The robot vendor&#39;s
+dossier carries the <em>capability</em> assessment (five factors); each study&#39;s results carry a
+<em>results</em> assessment (six factors), done by whoever runs the study. Factors are never combined
+into a single score.</li>
+<li><strong>Required credibility depends on use</strong> (ASME V&amp;V 40; NASA-STD-7009B&#39;s criticality). A study plan
+states its context of use, such as screening or pricing. Each context has a criticality (decision
+consequence and model influence) and thresholds for each factor, set in a file the insurer owns;
+a study&#39;s summary reports achieved levels against them and flags any gap.</li>
+<li><strong>Random spot checks</strong> (Euro NCAP). From a plan, the tool picks runs reproducibly for physical
+testing, compares the physical results with the predictions using a stated metric and tolerance,
+and records the outcome in the dossier. A failure means the vendor must revise the model. Until real
+robots are tested, the workflow will be demonstrated with <strong>clearly labelled synthetic test
+data</strong>.</li>
+<li><strong>Disclosure in every result</strong> (NASA-STD-7009; ASOP 56). Every summary states which results rely
+on vendor-supplied models and claims, the model&#39;s credibility levels and software version, and
+where values are placeholders.</li>
+</ol>
+<p><strong>Autonomy.</strong> Results must record the version of the robot&#39;s software, because an update can change
+the risk without any physical change. The dossier ties a model to a software version.</p>
+<p><strong>Open.</strong></p>
+<ul>
+<li>The metrics and tolerances for comparing physical tests with predictions (Euro NCAP&#39;s protocols
+define theirs; their applicability to robots is unexamined).</li>
+<li>Who performs independent assessment of a dossier, and how assessors&#39; independence is shown.</li>
+</ul>
+<p><strong>Sources.</strong> <a href="https://www.imagwiki.nibib.nih.gov/sites/default/files/asme_vv_40_model_simulation_standard.pdf">ASME V&amp;V 40 overview (NIBIB)</a>;
+<a href="https://standards.nasa.gov/sites/default/files/standards/NASA/B/1/NASA-STD-7009B-Final-3-5-2024.pdf">NASA-STD-7009B</a>;
+<a href="https://ntrs.nasa.gov/api/citations/20090005963/downloads/20090005963.pdf">Babula et al., NASA Credibility Assessment Scale</a>;
+<a href="https://euroncap.com/media/85832/euro-ncap-supporting-protocol-safe-driving-crash-avoidance-virtual-testing-v10.pdf">Euro NCAP crash avoidance virtual testing protocol</a>;
+<a href="https://users.ece.cmu.edu/~koopman/pubs/Koopman2023_UL4600_Safety_Case.pdf">Koopman, UL 4600 safety case</a>;
+<a href="https://www.actuarialstandardsboard.org/?p=20987">ASOP No. 56</a>.</p>
+<h2 id="5-intellectual-property-and-black-box-models">5. Intellectual property and black-box models</h2>
+<p><strong>Today.</strong> All models are Modelica source, readable by anyone.</p>
+<p><strong>Decided: controllers are delivered as WebAssembly.</strong> A prototype works
+(<a href="real-controllers.html#the-prototype"><code>real-controllers.html</code></a>). Real controllers will be compiled to
+WebAssembly, so they can run in the browser and also, unchanged, in Node.js for large studies
+(<a href="real-controllers.html"><code>real-controllers.html</code></a>). A vendor can compile its controller to WebAssembly
+itself and supply only the binary, which hides more than source code does. It isn&#39;t a strong
+protection, though, because WebAssembly can be decompiled.</p>
+<p><strong>Precedents to study.</strong> FMI, which exists largely so organizations can exchange compiled models
+without revealing their internals. Checked: Rumoca 0.10.4 can&#39;t import FMUs (it can export eFMI),
+and standard FMUs carry native binaries that a browser can&#39;t load, which is why WebAssembly is
+the delivery format.</p>
+<p><strong>Decided on 2026-11-29.</strong> The second and third items are implemented; the first is a future
+option.</p>
+<ul>
+<li><strong>WebAssembly stays the default; vendor-hosted execution is a future option.</strong> For vendors who
+won&#39;t let a binary leave their premises, a controller could run on the vendor&#39;s own server, modelled
+on the Modelica Association&#39;s <strong>DCP (Distributed Co-simulation Protocol)</strong>, which runs a component
+on a remote machine and exchanges signals over a network. It can&#39;t run offline, and the network
+delay becomes part of the controller&#39;s timing, which is safety-relevant.</li>
+<li><strong>Controllers adopt FMI 3.0&#39;s co-simulation interface. Implemented.</strong> The example controller
+exports FMI 3.0&#39;s co-simulation functions with FMI&#39;s signatures, its variables are addressed by
+value reference, and its manifest is <code>modelDescription.json</code>, in the structure of FMI&#39;s
+<code>modelDescription.xml</code>. The master follows FMI&#39;s calling sequence. This replaced the project&#39;s own
+interface (<code>reset</code>, <code>set_parameter</code>, <code>step</code>) without changing any result. See
+<a href="real-controllers.html#fmi-30s-interface"><code>real-controllers.html</code></a> for where it differs from a complete
+FMU.</li>
+<li><strong>Test suites are public; the sample is private. Implemented</strong> with the spot checks of question 4:
+the protocol publishes a SHA-256 commitment to the selection seed, which is revealed only after the
+vendor&#39;s predictions are submitted. As IIHS and Euro NCAP publish their protocols,
+scenarios and their distributions are public, so vendors know what they&#39;re tested against. As Euro
+NCAP picks its verification tests at random, the seed that selects spot checks (question 4) is kept
+secret until after a vendor submits, so no one can tune a model for just the cases that get checked.
+Results from any private scenarios an insurer runs must be disclosed as such.</li>
+</ul>
+<p><strong>Autonomy.</strong> The robot&#39;s decision-making is likely the part vendors most want to keep private, and
+it may not be expressible as Modelica equations at all (a learned neural network, for example). The
+options run from simplified behavioural models in Modelica, through compiled FMI models, to running
+the robot&#39;s real software in the loop.</p>
+<h2 id="6-how-contributions-are-organized">6. How contributions are organized</h2>
+<p><strong>Today.</strong> Contributions are Modelica packages in <code>src/models/</code>, in Modelica&#39;s standard layout (see
+below). Controllers live in <code>src/controllers/&lt;name&gt;/</code>, each a compiled <code>controller.wasm</code> plus a
+<code>modelDescription.json</code> (and, for the example, its C source); a robot names its controller in its
+annotation <code>__RiskLab(controller = ...)</code>.</p>
+<p><strong>Decided on 2026-11-29.</strong> The first three are implemented; the fourth applies once there are real
+contributors.</p>
+<ul>
+<li><strong>Directory layout: Modelica&#39;s standard package structure. Implemented.</strong> Contributions use the standard way of
+splitting a package across files and folders (<code>package.mo</code> files and <code>within</code> clauses), as the
+Modelica Standard Library does, with a <code>package.order</code> file giving each package&#39;s order. Rumoca
+supports it: the files are registered once with <code>sync_workspace_sources</code> (<code>registerLibrary</code> in
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.js"><code>src/study.js</code></a>), after which simulation, parameter listing and stepped sessions
+can all use them, and a study needs only its own few lines. Registering once is about 2.4 times
+faster per run than passing the files with every call.</li>
+<li><strong>Versioning: Modelica&#39;s own annotations, with semantic versioning. Implemented.</strong> Each package declares its
+version (<code>annotation(version = &quot;...&quot;)</code>) and the interface version it was built against
+(<code>annotation(uses(RiskLab(version = &quot;0.2.0&quot;)))</code>). A major version change means a breaking change.
+<code>checkVersions</code> refuses a library in which a package was built against an incompatible version;
+before 1.0.0, every minor version may break compatibility. Every result (a single run on the page,
+a study plan&#39;s summary, <code>npm run sweep</code>) records the version of every package it used and, for a
+robot driven by a controller, the controller&#39;s version, which stands for the robot&#39;s software
+version.</li>
+<li><strong>The catalog is discovered from the models. Implemented.</strong> A model that extends the robot interface is a robot;
+a model with a <code>RobotModel</code> slot is a scenario; titles come from the models&#39; description strings.
+Properties for this project are in a <em>vendor annotation</em>, the Modelica standard&#39;s place for
+tool-specific information: <code>annotation(__RiskLab(controller = &quot;...&quot;))</code> on a robot driven by a
+controller, and <code>annotation(__RiskLab(bodyRegion = &quot;...&quot;))</code> on a scenario. Discovery
+(<code>discoverCatalog</code> in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.js"><code>src/study.js</code></a>) reads each class file&#39;s source: Rumoca&#39;s
+<code>list_classes</code> lists classes, but doesn&#39;t report what a class extends or its annotations.</li>
+<li><strong>Contributions live in their own repositories.</strong> (Applies once there are real contributors; the
+example packages stay here.) Like most Modelica libraries, vendors&#39; and
+insurers&#39; packages live in their own repositories, versioned independently and loaded by version.
+This repository keeps the shared interface (<code>RiskLab</code>), the assessment and the examples. Changes to
+the shared interface go through this project, with version numbers, because everyone depends on it.</li>
+</ul>
+<p><strong>Autonomy.</strong> Each robot model&#39;s version should identify the version of the autonomy software it
+represents, so results can be tied to a software release.</p>
+</main>
+</body>
+</html>

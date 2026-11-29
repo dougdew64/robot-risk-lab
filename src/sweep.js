@@ -1,7 +1,7 @@
 // Study plans: running a study many times, with its uncertain inputs varied.
 //
 // Three owners each state their own uncertainties, in their own file, kept
-// apart from the models (docs/design-questions.md, question 3):
+// apart from the models (docs/design-questions.html, question 3):
 //   insurer  - distributions over the scenario's parameters (the test suite);
 //   vendor   - the robot's specifications, with tolerances, and which
 //              settings an operator may configure, within what limits;

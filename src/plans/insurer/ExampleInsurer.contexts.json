@@ -3,7 +3,7 @@
   "name": "ExampleInsurer.contexts",
   "version": "0.1.0",
   "example": true,
-  "note": "EXAMPLE contexts of use and thresholds, not recommendations. NASA-STD-7009B sets no required levels: those relying on a model's results set thresholds for each factor, informed by the criticality of their decision (decision consequence and model influence). See docs/credibility.md.",
+  "note": "EXAMPLE contexts of use and thresholds, not recommendations. NASA-STD-7009B sets no required levels: those relying on a model's results set thresholds for each factor, informed by the criticality of their decision (decision consequence and model influence). See docs/credibility.html.",
   "contexts": {
     "screening": {
       "title": "Screening: a first look, checked against other information before any decision",

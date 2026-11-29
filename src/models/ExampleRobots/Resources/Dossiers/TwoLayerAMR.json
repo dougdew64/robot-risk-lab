@@ -1,5 +1,5 @@
 {
-  "comment": "A model dossier, after Euro NCAP's virtual-testing dossier and UL 4600's safety case (claims backed by evidence), carrying the model's capability assessment under NASA-STD-7009B. See docs/credibility.md.",
+  "comment": "A model dossier, after Euro NCAP's virtual-testing dossier and UL 4600's safety case (claims backed by evidence), carrying the model's capability assessment under NASA-STD-7009B. See docs/credibility.html.",
   "dossierFormat": "0.1.0",
   "example": true,
   "exampleNote": "This dossier describes an example model honestly. No real robot corresponds to it, so nothing about it has been validated against a real robot, and its capability levels are low for that reason.",
@@ -71,7 +71,7 @@
       "kind": "conceptual",
       "title": "Intended use and conceptual model",
       "description": "The problem, the two-layer architecture it represents (common practice for industrial mobile robots under ISO 3691-4 and ANSI/A3 R15.08), and its assumptions are written down.",
-      "reference": "docs/autonomy.md",
+      "reference": "docs/autonomy.html",
       "date": "2026-11-29"
     },
     {

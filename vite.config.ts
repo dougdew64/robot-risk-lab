@@ -7,9 +7,16 @@ export default defineConfig({
   // server and under /robot-risk-lab/ on GitHub Pages.
   base: "./",
   build: {
-    // Two pages: the live demo (index.html) and the architecture guide.
+    // The pages: the live demo (index.html) and the docs.
     rollupOptions: {
-      input: { main: "index.html", architecture: "docs/architecture.html" },
+      input: {
+        main: "index.html",
+        architecture: "docs/architecture.html",
+        autonomy: "docs/autonomy.html",
+        realControllers: "docs/real-controllers.html",
+        designQuestions: "docs/design-questions.html",
+        credibility: "docs/credibility.html",
+      },
     },
   },
   // Rumoca's wasm-bindgen glue locates its .wasm with `new URL(..., import.meta.url)`.

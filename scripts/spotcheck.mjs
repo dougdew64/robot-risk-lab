@@ -1,5 +1,5 @@
 // Spot checks: verifying a vendor's model against physical tests, after Euro
-// NCAP's virtual testing (src/spotcheck.js; docs/credibility.md).
+// NCAP's virtual testing (src/spotcheck.js; docs/credibility.html).
 //
 //   npm run spotcheck -- predict <plan.json> --out <predictions.json>
 //       The vendor: predict every run of the plan, with the versions used.

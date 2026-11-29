@@ -71,6 +71,7 @@
   svg .dot { fill: var(--warm); }
   svg .arrowhead { fill: var(--muted); }
   svg .arrowhead-blue { fill: var(--accent); }
+  .docnav { font-size: 0.9rem; color: var(--muted); margin: 0.5rem 0 1.5rem; }
 </style>
 </head>
 <body>
@@ -79,8 +80,7 @@
 <h1>Robot risk lab: how it works</h1>
 <p class="lede">A guided tour of a project about the new risks that come with autonomous robots. It
 explains each technology the project uses, using this project's own code as the example.</p>
-<p><a href="../index.html">Try the live demo</a> ·
-<a href="https://github.com/dougdew64/robot-risk-lab">Source code on GitHub</a></p>
+<p class="docnav"><a href="../index.html">Live demo</a> · <b>How it works (guide)</b> · <a href="autonomy.html">Autonomy</a> · <a href="real-controllers.html">Real controllers</a> · <a href="design-questions.html">Design questions</a> · <a href="credibility.html">Credibility</a> · <a href="https://github.com/dougdew64/robot-risk-lab">Source on GitHub</a></p>
 
 <nav class="toc">
   <strong>Contents</strong>
@@ -135,7 +135,7 @@ often accidents happen comes to depend on the robot's own decisions, made by sof
 with updates and is shared across whole fleets. This project simulates autonomous robots in
 situations where something goes wrong: physics to measure how bad the outcome is, and many varied
 scenarios to probe how the robot's decisions hold up.
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/autonomy.md"><code>docs/autonomy.md</code></a> explains these new challenges in full.</p>
+<a href="autonomy.html"><code>docs/autonomy.html</code></a> explains these new challenges in full.</p>
 
 <p>The project is planned to grow into three kinds of pieces:</p>
 <ul>
@@ -152,9 +152,16 @@ scenarios to probe how the robot's decisions hold up.
 <p>Robot models and scenario models are kept <strong>separate, but combined for simulation</strong>.
 Robot vendors would contribute robot models of their products. Insurers would contribute scenario
 models: in effect, a <strong>test suite</strong> they can run against any robot when designing an
-insurance product. The project learns from precedents such as IIHS, the insurer-funded institute that
-crash-tests cars. The open design questions are tracked in
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>.</p>
+insurance product.</p>
+
+<p>When a new technology has brought risks insurers couldn't price, insurers have founded
+independent institutions to test it: Underwriters Laboratories (UL) for electricity in 1894, and the
+Insurance Institute for Highway Safety (IIHS), which crash-tests and rates cars. This project tries
+to understand what the toolkit of an envisioned <strong>IIRS, an Insurance Institute for Robot
+Safety</strong>, would be: its tests, its ratings, and how it would check manufacturers' claims.
+IIRS is a concept that frames the project, not an existing organization. <strong>IIHS is the primary
+precedent</strong> the project learns from. The open design questions are tracked in
+<a href="design-questions.html"><code>docs/design-questions.html</code></a>.</p>
 
 <p><strong>Today</strong> the split works, with two examples of each, one of them a robot with
 navigation plus a separate safety layer (<a href="#two-layer">section 5.7</a>). A robot and a
@@ -256,9 +263,9 @@ models and sweep logic are added.</p>
   <tr><td colspan="3"><strong>Documentation</strong></td></tr>
   <tr><td><code>README.md</code></td><td>Markdown</td><td>The repository's front page on GitHub.</td></tr>
   <tr><td><code>docs/architecture.html</code></td><td>HTML</td><td>This guide.</td></tr>
-  <tr><td><code>docs/autonomy.md</code></td><td>Markdown</td><td>Why autonomy adds a new dimension to risk, the precedents, and what the two-layer robot example shows.</td></tr>
-  <tr><td><code>docs/real-controllers.md</code></td><td>Markdown</td><td>How real robot controller software (C/C++, compiled to WebAssembly) will be simulated with a Modelica model of the robot's body.</td></tr>
-  <tr><td><code>docs/design-questions.md</code></td><td>Markdown</td><td>The open design questions about robots and scenarios, and what each step has decided.</td></tr>
+  <tr><td><code>docs/autonomy.html</code></td><td>Markdown</td><td>Why autonomy adds a new dimension to risk, the precedents, and what the two-layer robot example shows.</td></tr>
+  <tr><td><code>docs/real-controllers.html</code></td><td>Markdown</td><td>How real robot controller software (C/C++, compiled to WebAssembly) will be simulated with a Modelica model of the robot's body.</td></tr>
+  <tr><td><code>docs/design-questions.html</code></td><td>Markdown</td><td>The open design questions about robots and scenarios, and what each step has decided.</td></tr>
   <tr><td colspan="3"><strong>Configuration</strong></td></tr>
   <tr><td><code>package.json</code></td><td>JSON</td><td>The project's name, its dependencies and its commands (<code>npm test</code>, <code>npm run dev</code>, …).</td></tr>
   <tr><td><code>package-lock.json</code></td><td>JSON</td><td>The exact version of every dependency, so every install is identical. Written by npm; you don't edit it.</td></tr>
@@ -798,7 +805,7 @@ worker answers a <code>cosimulate</code> request with this loop. The tests check
 logic written in Modelica. The two agree, except that a controller acting only every 10 ms notices
 and reacts slightly later. In one case that adds about 2% to the speed at which the robot reaches a
 person, so a controller's timing is part of the physics.
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/real-controllers.md"><code>docs/real-controllers.md</code></a> has the results, and what building this
+<a href="real-controllers.html"><code>docs/real-controllers.html</code></a> has the results, and what building this
 revealed about Rumoca.</p>
 
 <!-- ------------------------------------------------------------ -->
@@ -994,7 +1001,7 @@ running every robot in every scenario.</p>
 
 <p>Modelica has a standard way to lay a package out as files, which the Modelica Standard Library
 uses and this project follows (design question 6 in
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>):</p>
+<a href="design-questions.html"><code>docs/design-questions.html</code></a>):</p>
 <pre><code>src/models/
   RiskLab/                  <span class="c">the shared interface, owned by this project</span>
     package.mo              <span class="c">the package itself: its description and version</span>
@@ -1064,7 +1071,7 @@ der(v) = if v &lt;= 0 then 0
 </ul>
 <p>Try it in the demo: choose "person steps out suddenly" and "navigation plus safety layer", then
 tick the fault checkbox. The safety layer alone stops the robot 0.09 m short. Raise the robot's speed
-to 2 m/s and it no longer does. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/autonomy.md"><code>docs/autonomy.md</code></a> explains what those
+to 2 m/s and it no longer does. <a href="autonomy.html"><code>docs/autonomy.html</code></a> explains what those
 results mean for risk.</p>
 
 <h3>Same answers, new behaviour</h3>
@@ -1073,7 +1080,7 @@ results mean for risk.</p>
 1.55 m/s, 1680 J), because the person is within sensor range from the start. The split adds something
 EmergencyStop couldn't express: if the person is beyond sensor range, the robot carries on at full
 speed until they come into range. Which parts belong in the interface, and who owns what, are open
-questions, recorded in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>.</p>
+questions, recorded in <a href="design-questions.html"><code>docs/design-questions.html</code></a>.</p>
 
 <!-- ------------------------------------------------------------ -->
 <h3 id="node">5.8 Node.js and npm</h3>
@@ -1225,7 +1232,7 @@ Firefox you browse with.</p>
 <h3 id="assess">5.11 Assessing runs, and study plans</h3>
 
 <p>Two pieces turn simulations into evidence about risk. Both follow precedents, recorded in
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a> (questions 2 and 3).</p>
+<a href="design-questions.html"><code>docs/design-questions.html</code></a> (questions 2 and 3).</p>
 
 <p><strong>Assessment: measure, then rate.</strong> IIHS, the insurer-funded crash-testing institute,
 separates measuring from rating. A test protocol has instrumented dummies record measurements; separate,
@@ -1292,7 +1299,7 @@ price. A study plan's results show every factor's level against its threshold, f
 plainly what the results rely on. To check a vendor's model against reality, <em>spot checks</em>
 (after Euro NCAP) compare its predictions with physical tests of runs chosen at random. The insurer
 publishes a <em>commitment</em> to the secret seed that chooses them, its SHA-256 hash, before the
-vendor submits predictions, so neither side can game the choice. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/credibility.md"><code>docs/credibility.md</code></a> explains it
+vendor submits predictions, so neither side can game the choice. <a href="credibility.html"><code>docs/credibility.html</code></a> explains it
 all.</p>
 
 <!-- ============================================================ -->
@@ -1631,6 +1638,11 @@ after a push.</p>
   makes its functions callable from JavaScript.</dd>
   <dt>gzip</dt><dd>A standard compression method. GitHub Pages compresses the simulator from 38 MB
   to about 12 MB on the way to the browser.</dd>
+  <dt>IIHS</dt><dd>The Insurance Institute for Highway Safety: an independent US nonprofit, funded by
+  auto insurers, that crash-tests and rates cars. The project's main precedent.</dd>
+  <dt>IIRS</dt><dd>An envisioned Insurance Institute for Robot Safety: an insurer-funded body that would
+  do for autonomous robots what IIHS does for cars. A concept that frames the project, not an existing
+  organization.</dd>
   <dt>Interface (Modelica)</dt><dd>A <code>partial model</code> saying what a model must provide,
   such as <code>RiskLab.Interfaces.MobileRobot</code>. Robots extend it; scenarios hold anything that
   follows it.</dd>

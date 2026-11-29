@@ -1,0 +1,448 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot risk lab: Model credibility</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1d1f; --muted: #5d5d66; --line: #d9d6cf;
+    --card: #ffffff; --code-bg: #f2f0ea; --accent: #2457c5; --accent-soft: #e3ebfb;
+    --warm: #b4531a; --warm-soft: #fbeadf; --green: #237a4b; --green-soft: #e0f2e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b; --fg: #e8e6e1; --muted: #a2a0a8; --line: #3a3b41;
+      --card: #1f2024; --code-bg: #26272c; --accent: #84a9ff; --accent-soft: #24304a;
+      --warm: #f0a06a; --warm-soft: #3d2a1e; --green: #7fd1a1; --green-soft: #1d3327;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 0.4rem; }
+  h2 { font-size: 1.5rem; margin: 3.2rem 0 0.8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+  p, li { max-width: 70ch; }
+  a { color: var(--accent); }
+  .lede { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+  code { font: 0.88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; font-size: 0.85em; }
+  pre .c { color: var(--muted); }
+  .file { font-size: 0.85rem; color: var(--muted); margin: 1rem 0 -0.6rem; font-family: ui-monospace, Menlo, monospace; }
+  .note, .key {
+    border-left: 4px solid var(--accent); background: var(--accent-soft);
+    padding: 0.7rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0;
+  }
+  .key { border-color: var(--green); background: var(--green-soft); }
+  .note p, .key p { margin: 0.3rem 0; }
+  .label { font-weight: 650; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 650; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1.2rem; margin: 2rem 0; }
+  nav.toc ol { margin: 0.3rem 0; padding-left: 1.3rem; }
+  nav.toc li { margin: 0.15rem 0; }
+  figure { margin: 1.5rem 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 0.5rem; }
+  ol.steps > li { margin-bottom: 0.9rem; }
+  dl dt { font-weight: 650; margin-top: 0.9rem; }
+  dl dd { margin-left: 0; color: var(--fg); }
+  /* SVG colours follow the page theme */
+  svg text { fill: var(--fg); font-family: system-ui, sans-serif; }
+  svg .muted { fill: var(--muted); }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .frame { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .blue { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .warm { fill: var(--warm-soft); stroke: var(--warm); stroke-width: 1.5; }
+  svg .green { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.5; }
+  svg .wire { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  svg .wire-blue { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .area { fill: var(--accent-soft); }
+  svg .curve { stroke: var(--accent); stroke-width: 3; fill: none; }
+  svg .axis { stroke: var(--muted); stroke-width: 1.5; }
+  svg .guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+  svg .hit { stroke: var(--warm); stroke-width: 2; stroke-dasharray: 5 3; }
+  svg .dot { fill: var(--warm); }
+  svg .arrowhead { fill: var(--muted); }
+  svg .arrowhead-blue { fill: var(--accent); }
+  .docnav { font-size: 0.9rem; color: var(--muted); margin: 0.5rem 0 1.5rem; }
+</style>
+</head>
+<body>
+<main>
+<p class="docnav"><a href="../index.html">Live demo</a> · <a href="architecture.html">How it works (guide)</a> · <a href="autonomy.html">Autonomy</a> · <a href="real-controllers.html">Real controllers</a> · <a href="design-questions.html">Design questions</a> · <b>Credibility</b> · <a href="https://github.com/dougdew64/robot-risk-lab">Source on GitHub</a></p>
+<h1 id="model-credibility">Model credibility</h1>
+<p>A vendor&#39;s model of its own autonomous robot may be optimistic, and with little claims history to
+check it against, an insurer is asked to rely on it. This
+document records how the project will establish and report how far a model&#39;s results can be
+trusted, following NASA-STD-7009B and the other precedents in
+<a href="design-questions.html#4-trust-and-model-credibility">design question 4</a>.</p>
+<p><strong>Status.</strong> All four stages are done. The standard has been read, and its definitions are
+recorded as data in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility/nasa-std-7009b.json"><code>src/credibility/nasa-std-7009b.json</code></a>.
+Robot models can have a dossier carrying their capability assessment (<a href="#the-dossier">below</a>). Study
+plans name a context of use and carry a results assessment, and their results come with a credibility
+report (<a href="#context-of-use-and-the-credibility-report">below</a>). Models can be spot-checked against
+physical tests (<a href="#spot-checks">below</a>), demonstrated with synthetic test data.</p>
+<h2 id="what-nasa-std-7009b-says">What NASA-STD-7009B says</h2>
+<p><a href="https://standards.nasa.gov/sites/default/files/standards/NASA/B/1/NASA-STD-7009B-Final-3-5-2024.pdf">NASA-STD-7009B</a>,
+NASA&#39;s Standard for Models and Simulations (approved March 2024), assesses credibility in <strong>two
+separate assessments</strong>. Earlier versions combined everything into one eight-factor scale; version B
+split it, because some efforts only develop a model and others only use one.</p>
+<p><strong>The M&amp;S capability assessment</strong> covers the model itself, and is done by the time the model is
+released. Five factors:</p>
+<table>
+<thead>
+<tr>
+<th>Factor</th>
+<th>The question</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Data Pedigree</td>
+<td>Is the pedigree (and quality) of the data used to develop the model adequate?</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>Was the model implemented correctly, per its requirements?</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>Did its results compare favorably with reference data, and how close is that reference to the real system?</td>
+</tr>
+<tr>
+<td>Development Technical Review</td>
+<td>Was the model reviewed, how formally, and how independently?</td>
+</tr>
+<tr>
+<td>Development Process/Product Management</td>
+<td>How well managed were its development processes and products?</td>
+</tr>
+</tbody></table>
+<p><strong>The M&amp;S results assessment</strong> covers one particular use of the model, and is done when its results
+are obtained. Six factors:</p>
+<table>
+<thead>
+<tr>
+<th>Factor</th>
+<th>The question</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Use Assessment</td>
+<td>How well does this use match the model&#39;s permissible uses, and how similar is it to previous successful uses?</td>
+</tr>
+<tr>
+<td>Input Pedigree</td>
+<td>Is the pedigree (and quality) of the data used to set up and run the model adequate?</td>
+</tr>
+<tr>
+<td>Uncertainty Characterization</td>
+<td>Is the uncertainty in these results characterized, and are its sources propagated to them?</td>
+</tr>
+<tr>
+<td>Results Robustness</td>
+<td>How thoroughly are the results&#39; sensitivities known?</td>
+</tr>
+<tr>
+<td>Use/Analysis Technical Review</td>
+<td>Were the use and results reviewed, how formally, and how independently?</td>
+</tr>
+<tr>
+<td>Use Process/Product Management</td>
+<td>How well managed were the use processes and products?</td>
+</tr>
+</tbody></table>
+<p>Each factor is assessed at a <strong>level from 0 (&quot;insufficient evidence&quot;) to 4 (&quot;gold standard&quot;)</strong>,
+with a written definition for every level. Three rules matter:</p>
+<ul>
+<li><strong>A level is all or nothing.</strong> Where a level lists several conditions, all must be met; there is
+no partial credit.</li>
+<li><strong>Factors are not combined.</strong> They are largely independent, so the standard says to avoid
+combining or comparing them. There is no single &quot;credibility score&quot;, and this project won&#39;t
+invent one.</li>
+<li><strong>The standard doesn&#39;t say what levels are required.</strong> Those relying on the results set
+<em>thresholds</em>, and the achieved levels are reported against them, gaps included. NASA suggests bar
+charts or radar (&quot;spider&quot;) plots showing each factor&#39;s level beside its threshold.</li>
+</ul>
+<p><strong>Criticality</strong> guides the thresholds. It combines the <strong>consequence</strong> of a wrong decision (I,
+negligible, to V, catastrophic; for people, V means permanent disability or death) with the model&#39;s
+<strong>influence</strong> on the decision (1, negligible, to 5, controlling: the model is the only
+information). A matrix colours each combination green, yellow or red. Red cases are clear candidates
+for following the standard completely. This is the same idea as ASME V&amp;V 40&#39;s <em>model risk</em>.</p>
+<h2 id="what-it-means-for-insuring-autonomous-robots">What it means for insuring autonomous robots</h2>
+<p><strong>Criticality is high.</strong> The decisions concern injury to people: consequence IV (severe injury) or V
+(permanent disability or death). And for autonomous robots, with little claims history, the model&#39;s influence is
+high: 4 (significant) or 5 (controlling). On NASA&#39;s matrix, pricing a policy from these models is
+squarely <strong>red</strong>. A quick screening use, where the model&#39;s results are checked against other
+information before anything is decided, has lower influence, and may fall in yellow.</p>
+<p><strong>The two assessments map onto two owners</strong>, matching question 3&#39;s split:</p>
+<table>
+<thead>
+<tr>
+<th>Assessment</th>
+<th>Covers</th>
+<th>Done by</th>
+<th>Where it will live</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Capability (5 factors)</td>
+<td>The robot model</td>
+<td>The robot vendor, with evidence; then independent review</td>
+<td>The model&#39;s <strong>dossier</strong> (stage 2), next to the vendor&#39;s specifications</td>
+</tr>
+<tr>
+<td>Results (6 factors)</td>
+<td>One study of the model</td>
+<td>Whoever runs the study, usually the insurer</td>
+<td>Each study&#39;s results (stage 3)</td>
+</tr>
+</tbody></table>
+<p>UL 4600&#39;s self-assessment followed by independent assessment fits the review factors directly: a
+favorable <em>internal</em> review reaches level 1 or 2, an <em>independent</em> one level 3 or 4.</p>
+<p><strong>Some results factors connect to what the project already does</strong>, as evidence an assessor can
+cite. They are aids to assessment, not automatic levels:</p>
+<ul>
+<li><strong>Use Assessment:</strong> whether a study&#39;s parameter ranges lie within the ranges the model was
+validated over (from the dossier): the robot&#39;s operational design domain.</li>
+<li><strong>Uncertainty Characterization:</strong> a single run characterizes nothing; a stochastic study plan
+propagates the declared uncertainties of the insurer, vendor and operator to the outcomes.</li>
+<li><strong>Results Robustness:</strong> a grid study plan quantifies how outcomes depend on the varied parameters.</li>
+</ul>
+<p><strong>Spot checks</strong> (stage 4, after Euro NCAP) produce evidence for the capability assessment&#39;s
+<strong>Validation</strong> factor: each passed comparison of a prediction with a physical test is a validation
+point. A failure means the vendor revises the model.</p>
+<p><strong>Thresholds belong to the user of the results</strong>, as the standard says. In this project they will
+be set for each <em>context of use</em> (such as screening or pricing) in a file the insurer owns, in the
+spirit of question 3. Any thresholds the project ships as examples will be marked as examples.</p>
+<h2 id="the-dossier">The dossier</h2>
+<p>A robot vendor supplies a <strong>dossier</strong> with each robot model, after Euro NCAP&#39;s virtual-testing
+dossier and UL 4600&#39;s safety case: claims, backed by evidence. It is a JSON file in the Modelica
+package&#39;s <code>Resources</code> folder (the Modelica convention for files that aren&#39;t Modelica), so it
+travels with the package: for example
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/models/ExampleRobots/Resources/Dossiers/TwoLayerAMR.json"><code>src/models/ExampleRobots/Resources/Dossiers/TwoLayerAMR.json</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it says</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>model</code>, <code>modelVersion</code></td>
+<td>Which model, and which version of its package, it describes</td>
+</tr>
+<tr>
+<td><code>software</code></td>
+<td>The robot software whose behaviour the model represents. For a robot driven by a compiled controller, the controller&#39;s version</td>
+</tr>
+<tr>
+<td><code>intendedUse</code>, <code>assumptions</code>, <code>limitations</code></td>
+<td>What the model is for, and where it stops being trustworthy</td>
+</tr>
+<tr>
+<td><code>domain.verified</code>, <code>domain.validated</code></td>
+<td>Parameter ranges covered by verification evidence, and ranges compared with measurements on the real robot. Results assessments will use them to judge whether a study is within the model&#39;s domain</td>
+</tr>
+<tr>
+<td><code>evidence</code></td>
+<td>Each piece of evidence: tests, comparisons with physical tests, reviews, process records</td>
+</tr>
+<tr>
+<td><code>capabilityAssessment</code></td>
+<td>NASA-STD-7009B&#39;s five capability factors, each with a level from 0 to 4, the evidence it cites, and a rationale; who assessed it, and whether independently</td>
+</tr>
+</tbody></table>
+<p><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.js"><code>src/credibility.js</code></a> checks every dossier
+(<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/credibility.test.mjs"><code>tests/credibility.test.mjs</code></a>):</p>
+<ul>
+<li>it describes a robot in the library, at its current package version, and, for a robot driven by a
+controller, the controller&#39;s current version, so an update to either can&#39;t silently leave an old
+assessment in place;</li>
+<li>every capability factor has a whole-number level from 0 to 4, and nothing else is assessed;</li>
+<li>a level above 0 cites evidence, and the evidence exists;</li>
+<li>Development Technical Review at level 3 or 4 cites an independent review, as the standard&#39;s
+definitions require.</li>
+</ul>
+<p>A robot without a dossier has no capability assessment: every factor is at level 0, insufficient
+evidence.</p>
+<p><strong>The example dossier</strong> is for <code>ExampleRobots.TwoLayerAMR</code>. It is honest about an example model with
+no real robot behind it:</p>
+<table>
+<thead>
+<tr>
+<th>Factor</th>
+<th>Level</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Data Pedigree</td>
+<td>0</td>
+<td>The parameter values are illustrative, not traceable to any robot</td>
+</tr>
+<tr>
+<td>Verification</td>
+<td>2</td>
+<td>Documented, automated tests check every component and coupling against hand calculations</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>1</td>
+<td>The intended use and conceptual model are stated; there&#39;s no real robot to compare with</td>
+</tr>
+<tr>
+<td>Development Technical Review</td>
+<td>0</td>
+<td>Not peer reviewed</td>
+</tr>
+<tr>
+<td>Development Process/Product Management</td>
+<td>1</td>
+<td>Version control and continuous testing, but an informal process</td>
+</tr>
+</tbody></table>
+<p>Levels this low are correct for an example. A real robot&#39;s dossier would raise Data Pedigree and
+Validation with measurements on the robot, and Development Technical Review with independent review.</p>
+<h2 id="context-of-use-and-the-credibility-report">Context of use and the credibility report</h2>
+<p><strong>Contexts of use belong to the insurer.</strong> A file in the insurer&#39;s folder,
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/plans/insurer/ExampleInsurer.contexts.json"><code>src/plans/insurer/ExampleInsurer.contexts.json</code></a>,
+defines each context: its decision consequence and model influence (and so its criticality on NASA&#39;s
+matrix) and a threshold for each of the eleven factors. The two example contexts:</p>
+<table>
+<thead>
+<tr>
+<th>Context</th>
+<th>Consequence</th>
+<th>Influence</th>
+<th>Criticality</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Screening: a first look, checked against other information</td>
+<td>IV (severe injury)</td>
+<td>2 (minor)</td>
+<td>yellow</td>
+</tr>
+<tr>
+<td>Pricing: results set the terms of an insurance product</td>
+<td>V (permanent disability or death)</td>
+<td>5 (controlling)</td>
+<td>red</td>
+</tr>
+</tbody></table>
+<p><strong>Their thresholds are examples, not recommendations,</strong> and the file says so: NASA-STD-7009B sets
+no required levels.</p>
+<p><strong>A study plan names its context and carries a results assessment:</strong> the six results factors, each
+with a level and rationale, stated by whoever runs the study (see
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/plans/ExampleStudy.grid.json"><code>src/plans/ExampleStudy.grid.json</code></a>).</p>
+<p><strong>Claims are checked against the study itself</strong> (<code>checkResultsAssessment</code> in
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.js"><code>src/credibility.js</code></a>), following the standard&#39;s definitions:</p>
+<ul>
+<li>Use Assessment 3 needs every robot parameter the plan sets within the dossier&#39;s <em>verified</em> ranges,
+and 4 within its <em>validated</em> ranges;</li>
+<li>Uncertainty Characterization 2 needs a plan that varies a parameter, and 3 or more a stochastic
+plan, which propagates the declared uncertainties to the results;</li>
+<li>Results Robustness 2 or more needs a plan that varies a parameter, so sensitivities are quantified.</li>
+</ul>
+<p><strong>Every study plan&#39;s results come with a credibility report</strong> (<code>credibilityReport</code>), on the demo page
+and from <code>npm run sweep</code>:</p>
+<ul>
+<li>the context of use and its criticality;</li>
+<li>each factor&#39;s level against its threshold, five capability factors from the dossier and six
+results factors from the plan, shown separately and never combined, with gaps marked;</li>
+<li>problems, such as a robot with no dossier or a claim the study contradicts;</li>
+<li><strong>placards</strong> for results outside the model&#39;s validated domain, or outside its verified domain
+too, naming the parameters;</li>
+<li><strong>disclosure</strong> of what the results rely on: the vendor&#39;s model (its version and software version)
+and claims, whether each assessment was self-assessed or independent, and any example or placeholder
+material.</li>
+</ul>
+<p>A single run on the page has no context of use. It shows the robot&#39;s capability levels from its
+dossier (or that it has none) and what the result relies on.</p>
+<p><strong>The example plans&#39; reports</strong> are honest about example material. The grid plan, for screening
+(yellow), falls short on three factors: Data Pedigree, Development Technical Review and Use/Analysis
+Technical Review. The random plan, for pricing (red), falls short on all eleven, and goes outside the
+model&#39;s verified ranges: it varies the safety layer&#39;s response time and payloads below 600 kg. That
+is the right answer for a model with no real robot behind it.</p>
+<h2 id="spot-checks">Spot checks</h2>
+<p>After Euro NCAP&#39;s verification of manufacturers&#39; virtual testing: the vendor predicts every run of a
+study plan, runs chosen at random <strong>after</strong> the predictions are submitted are tested physically, and
+the measurements are compared with the predictions within stated tolerances.</p>
+<p><strong>The protocol belongs to the insurer.</strong>
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/plans/insurer/ExampleInsurer.spotchecks.json"><code>src/plans/insurer/ExampleInsurer.spotchecks.json</code></a>
+says which quantities are compared, each with a tolerance (stopping distance and closest approach
+within 0.1 m, stopping time within 0.1 s, contact speed within 0.15 m/s, the outcome category
+exactly), how many runs are checked (5), and a <strong>commitment</strong> to the secret seed that will select
+them: the seed&#39;s SHA-256 hash. Publishing the hash fixes the seed without revealing it, so the
+insurer can&#39;t change it after seeing the predictions, and the vendor can&#39;t know in advance which
+predictions will be checked. This is design question 5c&#39;s private sample.</p>
+<p><strong>The workflow</strong> (<code>npm run spotcheck</code>, <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/scripts/spotcheck.mjs"><code>scripts/spotcheck.mjs</code></a>, with the
+logic in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/spotcheck.js"><code>src/spotcheck.js</code></a>):</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Who</th>
+<th>Command</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>1. Predict every run, with the model and software versions used</td>
+<td>vendor</td>
+<td><code>npm run spotcheck -- predict &lt;plan&gt; --out predictions.json</code></td>
+</tr>
+<tr>
+<td>2. Reveal the seed (checked against the commitment) and select the runs</td>
+<td>insurer</td>
+<td><code>npm run spotcheck -- select predictions.json --protocol &lt;protocol&gt; --seed &lt;seed&gt; --out selection.json</code></td>
+</tr>
+<tr>
+<td>3. Test the selected runs on the real robot</td>
+<td>test lab</td>
+<td>here: <code>npm run spotcheck -- synthesize selection.json --truth &lt;json&gt; --noise &lt;n&gt; --out physical.json</code></td>
+</tr>
+<tr>
+<td>4. Compare, and produce the dossier&#39;s evidence</td>
+<td>insurer</td>
+<td><code>npm run spotcheck -- compare predictions.json physical.json --protocol &lt;protocol&gt; --out comparison.json</code></td>
+</tr>
+</tbody></table>
+<p>The comparison refuses predictions made by other model versions than the library&#39;s. Its result is an
+evidence item, of kind <code>validation-test</code>, with a validation point for each run tested, to add to the
+model&#39;s dossier.</p>
+<p><strong>Two dossier rules follow</strong> (<code>checkDossier</code>):</p>
+<ul>
+<li><strong>Validation at level 2 or above needs a passed spot check against real tests.</strong> Synthetic test
+data never counts.</li>
+<li><strong>A failed spot check means the model must be revised:</strong> the dossier reports it as a problem until
+it is.</li>
+</ul>
+<p><strong>The example</strong> is in <a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/plans/spotchecks/ExampleStudy.grid/"><code>src/plans/spotchecks/ExampleStudy.grid/</code></a>.
+The protocol&#39;s seed is published here so anyone can repeat it: <code>example-seed-published-for-the-demo</code>.
+In real use it stays secret until the predictions are in. It selects runs 7, 23, 26, 52 and 53 of the
+grid plan. The <strong>synthetic</strong> &quot;physical&quot; results come from simulating a hypothetical real robot whose
+braking is 3% weaker and whose safety layer reacts 10 ms more slowly than the vendor claims, with
+measurement noise. All five pass. The result is recorded in the example dossier as synthetic evidence,
+and its validation level stays at 1.</p>
+<p><strong>What a failure looks like.</strong> Against a &quot;real&quot; robot braking 20% weaker than claimed, three of the
+five runs fail. In one, a stop predicted to avoid the person becomes a contact. The other two, where
+the person steps out 2.5 m ahead, still pass: navigation stops the robot gently there, the safety
+layer&#39;s braking never comes into play, and its weakness doesn&#39;t show. <strong>Which runs are checked
+matters</strong>, which is why the selection must be random and unpredictable, and why a protocol should
+make sure the runs it can select exercise what matters.</p>
+<h2 id="also-from-the-standard">Also from the standard</h2>
+<ul>
+<li>Results used outside a model&#39;s permissible uses should be <strong>placarded</strong>: clearly marked as such.</li>
+<li>The versions of results, and of what produced them, are recorded. The project already records
+package and controller versions (question 6).</li>
+</ul>
+</main>
+</body>
+</html>

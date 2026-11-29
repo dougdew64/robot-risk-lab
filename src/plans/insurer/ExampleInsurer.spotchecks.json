@@ -3,7 +3,7 @@
   "name": "ExampleInsurer.spotchecks",
   "version": "0.1.0",
   "example": true,
-  "note": "An EXAMPLE spot-check protocol, after Euro NCAP's verification of manufacturers' virtual testing: runs chosen at random, after the vendor has submitted its predictions, are tested physically and compared within these tolerances. In real use the seed stays secret until the predictions are submitted; this example's seed is published (in docs/credibility.md) so the demonstration can be repeated. The tolerances are examples.",
+  "note": "An EXAMPLE spot-check protocol, after Euro NCAP's verification of manufacturers' virtual testing: runs chosen at random, after the vendor has submitted its predictions, are tested physically and compared within these tolerances. In real use the seed stays secret until the predictions are submitted; this example's seed is published (in docs/credibility.html) so the demonstration can be repeated. The tolerances are examples.",
   "count": 5,
   "seedCommitment": "c02763f5a2f45cb5b7406a82ad3a9e3ae95dc224b0d74a06f38bfcd26bd0ebd6",
   "kpis": {

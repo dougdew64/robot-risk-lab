@@ -1,5 +1,5 @@
 // Spot checks: verifying a vendor's model against physical tests, after Euro
-// NCAP's virtual testing (design question 4; docs/credibility.md).
+// NCAP's virtual testing (design question 4; docs/credibility.html).
 //
 // The workflow, in the order the parties act:
 //   1. The insurer publishes a spot-check protocol: the quantities compared

@@ -1,4 +1,4 @@
-// Model credibility, following NASA-STD-7009B (docs/credibility.md).
+// Model credibility, following NASA-STD-7009B (docs/credibility.html).
 //
 // A robot vendor's model comes with a dossier: which model and software it
 // describes, its intended use, assumptions and limitations, the ranges it has
