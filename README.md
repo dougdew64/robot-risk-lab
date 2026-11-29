@@ -25,8 +25,10 @@ simulator written in Rust, **in the browser** through its published WebAssembly 
 
 **What is verified, and how.** `npm test` runs the model through the same WebAssembly package in
 Node and checks the stopping distance, stopping time and impact speed against the closed-form
-solution, including with a parameter override. The browser page builds and type-checks, but has
-not yet been exercised by an automated browser test.
+solution, including with a parameter override. `npm run test:browser` builds the page, serves the
+production bundle, and drives it in Firefox and Chromium with Playwright: it sets the inputs, clicks
+Simulate, and checks the reported stopping distance, stopping time, impact speed and energy against
+the same closed form.
 
 One run with fixed inputs is not a risk estimate. The direction is **uncertainty quantification**:
 sweep each uncertain input over its plausible range and report the distribution of outcomes, with
@@ -48,6 +50,8 @@ Requires Node 22 or later.
 ```sh
 npm install
 npm test          # the model against its closed form, in Node
+npx playwright install firefox chromium   # once, before the first browser test
+npm run test:browser                      # the page in Firefox and Chromium
 npm run dev       # the page, at the URL Vite prints
 npm run build     # type-check and production build into dist/
 ```
