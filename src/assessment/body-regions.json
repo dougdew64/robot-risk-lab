@@ -1,0 +1,9 @@
+{
+  "version": "0.1.0",
+  "placeholder": true,
+  "note": "PLACEHOLDER VALUES. The method follows ISO/TS 15066 (now in ISO 10218-2:2025), which gives each body region an effective mass and stiffness. These numbers are NOT taken from the standard, whose text this project doesn't have; they are round values for demonstration only. Applying the method to mobile robots is an extrapolation: ISO 10218-2:2025 excludes robots on mobile platforms.",
+  "regions": {
+    "LowerLeg": { "description": "Lower leg (shin)", "effectiveMass": 70, "stiffness": 60000 },
+    "Thigh": { "description": "Thigh", "effectiveMass": 70, "stiffness": 50000 }
+  }
+}

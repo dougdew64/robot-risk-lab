@@ -1,0 +1,25 @@
+{
+  "version": "0.1.0",
+  "placeholder": true,
+  "note": "PLACEHOLDER VALUES, for demonstration only. Modelled on IIHS rating guidelines: each measure is rated Good, Acceptable, Marginal or Poor against boundaries tied to a limit, and a body region's rating is its worst measure. The limits are NOT taken from ISO/TS 15066, whose text this project doesn't have.",
+  "ratings": ["Good", "Acceptable", "Marginal", "Poor"],
+  "boundaries": {
+    "comment": "Fractions of each limit. At or below good: Good; at or below acceptable: Acceptable; at or below marginal: Marginal; above: Poor. As in IIHS guidelines, the Acceptable/Marginal boundary is the limit itself, and a value on a boundary gets the better rating.",
+    "good": 0.8,
+    "acceptable": 1.0,
+    "marginal": 1.2
+  },
+  "limits": {
+    "comment": "Peak transient contact force (N) and pressure (Pa) per body region.",
+    "LowerLeg": { "peakForce": 400, "peakPressure": 2000000 },
+    "Thigh": { "peakForce": 450, "peakPressure": 2000000 }
+  },
+  "outcomes": {
+    "comment": "In the style of IIHS front crash prevention tests: avoided (no contact), mitigated (contact, after slowing by at least this much, m/s), or not mitigated.",
+    "minimumSpeedReduction": 0.05
+  },
+  "nearMiss": {
+    "comment": "A surrogate measure, recorded separately from harm (NHTSA, SHRP2 naturalistic driving research). A run without contact whose closest approach is at most this distance (m) is a near miss.",
+    "closestApproach": 0.5
+  }
+}

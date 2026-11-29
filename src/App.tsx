@@ -7,6 +7,10 @@ import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";
 import { CATALOG, RUN_CONTROL_PARAMETERS, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
 import { controllerInputs, controllerParameters } from "./cosim.js";
 import { CONTROLLERS } from "./controllers";
+import { PLANS } from "./plans";
+import { assess, robotProperties, type Assessment } from "./assessment.js";
+import bodyRegions from "./assessment/body-regions.json";
+import ratingGuidelines from "./assessment/rating-guidelines.json";
 import type { WorkerMessage, WorkerRequest } from "./rumoca.worker";
 
 const REPO_URL = "https://github.com/dougdew64/robot-risk-lab";
@@ -27,6 +31,13 @@ const MAX_DURATION = 60;
 
 type Choice = { robot: string; scenario: string };
 
+type SweepSummary = ReturnType<typeof import("./sweep.js").summarize>;
+type Sweep =
+  | { kind: "idle" }
+  | { kind: "running"; done: number; total: number }
+  | { kind: "error"; message: string }
+  | { kind: "done"; summary: SweepSummary; versions: Record<string, string> };
+
 // A request without its id: Omit applied to each kind of request separately.
 type Unnumbered<T> = T extends unknown ? Omit<T, "id"> : never;
 
@@ -42,6 +53,7 @@ type Result =
       stoppingTime: number;
       impact: { speed: number; energy: number } | null;
       finalGap: number | null;
+      assessment: Assessment;
       navBrakeTime: number | null;
       safetyTripTime: number | null;
     };
@@ -78,10 +90,18 @@ export default function App() {
   const [values, setValues] = useState<Record<string, number>>({});
   const [result, setResult] = useState<Result>({ kind: "idle" });
   const worker = useRef<Worker | null>(null);
-  // The id of the latest request; replies to older requests are ignored.
+  // The id of the latest request from the form; replies to older requests are
+  // ignored. Study plans are tracked separately, so changing the form doesn't
+  // discard a plan's result.
   const latest = useRef(0);
+  const latestSweep = useRef(0);
+  const nextId = useRef(0);
+  const [planName, setPlanName] = useState(PLANS[0]?.name ?? "");
+  const [sweep, setSweep] = useState<Sweep>({ kind: "idle" });
   // The choice the latest request was made for.
   const requested = useRef<Choice>(choice);
+  // The parameter values of the run in progress, for its assessment.
+  const simulated = useRef<Record<string, number>>({});
 
   useEffect(() => {
     const w = new Worker(new URL("./rumoca.worker.ts", import.meta.url), { type: "module" });
@@ -92,6 +112,15 @@ export default function App() {
         setSimulator({ status: "ready" });
       } else if (message.kind === "load-failed") {
         setSimulator({ status: "failed", error: message.error });
+      } else if (message.kind === "progress" || message.kind === "swept") {
+        if (message.id !== latestSweep.current) return;
+        if (message.kind === "progress") {
+          setSweep({ kind: "running", done: message.done, total: message.total });
+        } else if (!message.outcome.ok) {
+          setSweep({ kind: "error", message: message.outcome.error });
+        } else {
+          setSweep({ kind: "done", ...JSON.parse(message.outcome.raw) });
+        }
       } else if (message.id !== latest.current) {
         return; // a reply to a request that has since been replaced
       } else if (message.kind === "described") {
@@ -129,6 +158,15 @@ export default function App() {
             finalGap: read("gap"),
             navBrakeTime: when("robot.t_navBrake"),
             safetyTripTime: when("robot.t_safetyTrip"),
+            assessment: assess(
+              run,
+              {
+                bodyRegion: CATALOG.scenarios.find((sc) => sc.model === requested.current.scenario)?.bodyRegion ?? "",
+                robot: robotProperties(simulated.current),
+              },
+              bodyRegions,
+              ratingGuidelines as Parameters<typeof assess>[3],
+            ),
           });
         } catch (error) {
           setResult({ kind: "error", message: String(error) });
@@ -139,8 +177,10 @@ export default function App() {
   }, []);
 
   function post(request: Unnumbered<WorkerRequest>) {
-    latest.current += 1;
-    worker.current?.postMessage({ ...request, id: latest.current } as WorkerRequest);
+    nextId.current += 1;
+    if (request.kind === "sweep") latestSweep.current = nextId.current;
+    else latest.current = nextId.current;
+    worker.current?.postMessage({ ...request, id: nextId.current } as WorkerRequest);
   }
 
   // Whenever the robot or scenario changes, ask which parameters the study has.
@@ -171,6 +211,7 @@ export default function App() {
       }
     }
     setResult({ kind: "running" });
+    simulated.current = values;
     const { source, model, controller } = studyFor(choice);
     // Parameters the models don't declare (the controller's) aren't Modelica overrides.
     if (controller) {
@@ -178,6 +219,24 @@ export default function App() {
     } else {
       post({ kind: "simulate", source, model, tEnd: MAX_DURATION, dt: 0.001, overrides: values });
     }
+  }
+
+  function runSweep() {
+    const plan = PLANS.find((p) => p.name === planName);
+    if (!plan) return;
+    const planChoice = { robot: plan.robot, scenario: plan.scenario };
+    const { source, model, controller } = studyFor(planChoice);
+    const listing = studyFor(planChoice, { forListing: true });
+    setSweep({ kind: "running", done: 0, total: 0 });
+    post({
+      kind: "sweep",
+      plan: plan.name,
+      source,
+      model,
+      listingSource: listing.source,
+      controller: controller?.name ?? null,
+      bodyRegion: CATALOG.scenarios.find((sc) => sc.model === plan.scenario)?.bodyRegion ?? "",
+    });
   }
 
   const muted = { color: "#666", fontSize: "0.9em" };
@@ -303,12 +362,127 @@ export default function App() {
               safety layer took over braking.
             </p>
           )}
+<AssessmentView assessment={result.assessment} />
           <p style={muted}>
             One deterministic run with the values above. A risk estimate would sweep these inputs over their
             uncertain ranges rather than trust a single guess.
           </p>
         </section>
       )}
+
+      <h2>Study plans: many runs, with uncertain inputs varied</h2>
+      <p>
+        One run with fixed inputs is not a risk estimate. A study plan runs a study many times. The insurer's file
+        varies the scenario, the vendor's file states the robot's specifications with their tolerances, and the
+        operator's file gives the robot's configuration. Every run is then assessed.
+      </p>
+      <label style={row}>
+        <span>Study plan</span>
+        <select value={planName} onChange={(e) => { setPlanName(e.target.value); setSweep({ kind: "idle" }); }}>
+          {PLANS.map((p) => <option key={p.name} value={p.name}>{p.title}</option>)}
+        </select>
+      </label>
+      <p style={muted}>{PLANS.find((p) => p.name === planName)?.description}</p>
+      <button
+        type="button"
+        onClick={runSweep}
+        disabled={sweep.kind === "running" || simulator.status !== "ready"}
+      >
+        {sweep.kind === "running" ? "Running…" : "Run study plan"}
+      </button>
+      {sweep.kind === "running" && sweep.total > 0 && (
+        <p style={muted} role="progressbar" aria-valuenow={sweep.done} aria-valuemax={sweep.total}>
+          {sweep.done} of {sweep.total} runs
+        </p>
+      )}
+      {sweep.kind === "error" && <p style={{ color: "crimson" }}>Study plan failed: {sweep.message}</p>}
+      {sweep.kind === "done" && <SweepView sweep={sweep} />}
     </main>
+  );
+}
+
+const OUTCOME_TEXT = {
+  avoided: "Avoided: no contact.",
+  mitigated: "Mitigated: contact, after slowing down.",
+  "not mitigated": "Not mitigated: contact without slowing down.",
+};
+
+const REGION_NAMES: Record<string, string> = { LowerLeg: "lower leg", Thigh: "thigh" };
+
+/** The assessment of a run: outcome, harm ratings and near-miss measures. */
+function AssessmentView({ assessment: a }: { assessment: Assessment }) {
+  const muted = { color: "#666", fontSize: "0.9em" };
+  return (
+    <section style={{ borderTop: "1px solid #ccc", marginTop: "1rem", paddingTop: "0.5rem" }}>
+      <h3 style={{ margin: "0.5rem 0" }}>Assessment</h3>
+      <p>
+        Outcome: <b>{OUTCOME_TEXT[a.outcome]}</b>
+      </p>
+      {a.contact && (
+        <>
+          <p>
+            Contact with the {REGION_NAMES[a.contact.bodyRegion] ?? a.contact.bodyRegion}: peak force{" "}
+            <b>{a.contact.peakForce.toFixed(0)} N</b> (<b>{a.contact.ratings.peakForce}</b>), peak pressure{" "}
+            <b>{(a.contact.peakPressure / 1000).toFixed(0)} kPa</b> (<b>{a.contact.ratings.peakPressure}</b>).
+            Rating for the body region, its worst measure: <b>{a.contact.regionRating}</b>.
+          </p>
+          <p>
+            The force limit would be reached at a contact speed of {a.contact.permissibleSpeed.toFixed(2)} m/s.
+          </p>
+        </>
+      )}
+      <p>
+        Near-miss measures (a surrogate, kept apart from harm): closest approach{" "}
+        <b>{a.nearMiss.closestApproach.toFixed(2)} m</b>
+        {a.outcome === "avoided" && <>, {a.nearMiss.isNearMiss ? "a near miss" : "not a near miss"}</>}
+        {a.nearMiss.safetyInterventions != null && <>; safety-layer interventions: {a.nearMiss.safetyInterventions}</>}.
+      </p>
+      {a.placeholder && (
+        <p style={muted}>
+          Placeholder values: the body-region data and limits are round numbers for demonstration, not taken from
+          ISO/TS 15066, and applying its method to mobile robots is an extrapolation. Ratings follow the style of IIHS
+          rating guidelines (body regions v{a.versions.bodyRegions}, rating guidelines v{a.versions.ratingGuidelines}).
+        </p>
+      )}
+    </section>
+  );
+}
+
+/** The summary of a study plan's runs. */
+function SweepView({ sweep: { summary: s, versions } }: { sweep: Extract<Sweep, { kind: "done" }> }) {
+  const muted = { color: "#666", fontSize: "0.9em" };
+  const percent = (n: number) => `${((100 * n) / s.runs).toFixed(0)}%`;
+  const worst = s.worstContact?.assessment.contact;
+  return (
+    <section>
+      <p>
+        <b>{s.runs} runs.</b> Avoided: <b>{s.outcomes.avoided}</b> ({percent(s.outcomes.avoided)}). Mitigated:{" "}
+        <b>{s.outcomes.mitigated}</b> ({percent(s.outcomes.mitigated)}). Not mitigated:{" "}
+        <b>{s.outcomes.notMitigated}</b> ({percent(s.outcomes.notMitigated)}).
+      </p>
+      {Object.keys(s.regionRatings).length > 0 && (
+        <p>
+          Body-region ratings of the contacts:{" "}
+          {(["Good", "Acceptable", "Marginal", "Poor"] as const)
+            .filter((r) => s.regionRatings[r])
+            .map((r) => `${r} ${s.regionRatings[r]}`)
+            .join(", ")}
+          .
+        </p>
+      )}
+      {worst && (
+        <p>
+          Worst contact: {worst.peakForce.toFixed(0)} N at {worst.speed.toFixed(2)} m/s ({worst.regionRating}).
+        </p>
+      )}
+      <p>
+        Near-miss measures (a surrogate, kept apart from harm): <b>{s.nearMisses}</b> near misses; safety-layer
+        interventions: <b>{s.safetyInterventions}</b>.
+      </p>
+      <p style={muted}>
+        Files: insurer {versions.insurer}; vendor {versions.vendor}; operator {versions.operator}. Assessment with
+        placeholder body regions v{versions.bodyRegions} and rating guidelines v{versions.ratingGuidelines}.
+      </p>
+    </section>
   );
 }

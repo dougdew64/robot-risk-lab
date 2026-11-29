@@ -1,0 +1,11 @@
+{
+  "owner": "insurer",
+  "name": "ExampleInsurer.PersonStepsOut.grid",
+  "description": "The same test as a grid: the person steps out every 0.25 m from 0.5 m to 3 m ahead of the robot.",
+  "version": "0.1.0",
+  "scenario": "ExampleScenarios.PersonStepsOut",
+  "parameters": {
+    "stepOutTime": 1.0,
+    "stepOutGap": { "DistributionRange": { "stepWidth": 0.25, "range": { "lowerLimit": 0.5, "upperLimit": 3.0 } } }
+  }
+}

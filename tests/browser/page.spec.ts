@@ -60,8 +60,10 @@ test("the form is built from the chosen robot's and scenario's parameters", asyn
   await expect(page.getByRole("combobox", { name: "Scenario" })).toHaveValue("ExampleScenarios.PersonAhead");
   await expect(page.getByRole("combobox", { name: "Robot" })).toHaveValue("ExampleRobots.SimpleAMR");
   // From the scenario model.
-  await expect(page.getByLabel("Robot's speed at the start (m/s)")).toHaveValue("2");
-  // From the robot model, with units from its Modelica declarations.
+  await expect(page.getByLabel("Distance from the robot to the person at the start (m)")).toHaveValue("1");
+  // From the robot model, with units from its Modelica declarations. The speed
+  // is the operator's configuration, so it belongs to the robot.
+  await expect(page.getByLabel("Speed limit, configured by the operator (m/s)")).toHaveValue("2");
   await expect(page.getByLabel("Obstacle detection range (m)")).toHaveValue("5");
   await expect(page.getByLabel("Robot plus payload mass (kg)")).toHaveValue("1400");
 });
@@ -135,5 +137,51 @@ test("a robot whose controller is C compiled to WebAssembly runs in the browser"
   await expect(page.getByText("protective field was violated")).toContainText("at 1.47 s");
   await expect(page.getByText("Stops before reaching the person")).toHaveText(
     "Stops before reaching the person, 0.08 m short.",
+  );
+});
+
+test("each run is assessed: outcome, harm ratings and near-miss measures, marked as placeholders", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  // SimpleAMR reaches the person 1 m ahead at 1.55 m/s (tests/assessment.test.mjs):
+  // peak force 2089 N against a 400 N placeholder limit: Poor; pressure Good.
+  await expect(page.getByText("Outcome:")).toHaveText("Outcome: Mitigated: contact, after slowing down.");
+  await expect(page.getByText("Contact with the lower leg")).toContainText("peak force 2089 N (Poor)");
+  await expect(page.getByText("Contact with the lower leg")).toContainText("peak pressure 209 kPa (Good)");
+  await expect(page.getByText("Contact with the lower leg")).toContainText("its worst measure: Poor");
+  await expect(page.getByText("Placeholder values")).toBeVisible();
+});
+
+test("a near miss is reported as a surrogate measure", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Robot" }).selectOption("ExampleRobots.TwoLayerAMR");
+  await page.getByLabel("Distance from the robot to the person at the start").fill("6");
+  await page.getByLabel("Navigation: inject a perception fault").check();
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  // The safety layer alone stops the robot 0.0875 m short (tests/study.test.mjs).
+  await expect(page.getByText("Outcome:")).toHaveText("Outcome: Avoided: no contact.");
+  await expect(page.getByText("Near-miss measures")).toHaveText(
+    "Near-miss measures (a surrogate, kept apart from harm): closest approach 0.09 m, a near miss; safety-layer interventions: 1.",
+  );
+});
+
+test("a study plan runs in the browser and gives the same summary as in Node", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("Simulator loaded.");
+  await page.getByRole("combobox", { name: "Study plan" }).selectOption("ExampleStudy.grid");
+  await page.getByRole("button", { name: "Run study plan" }).click();
+
+  // The same plan run by `npm run sweep` (and tests/sweep.test.mjs).
+  await expect(page.locator("p", { hasText: "66 runs." })).toContainText(
+    "Avoided: 60 (91%). Mitigated: 6 (9%). Not mitigated: 0 (0%).",
+  );
+  await expect(page.getByText("Body-region ratings of the contacts")).toHaveText(
+    "Body-region ratings of the contacts: Poor 6.",
+  );
+  await expect(page.getByText("Worst contact")).toHaveText("Worst contact: 1091 N at 0.83 m/s (Poor).");
+  await expect(page.locator("p", { hasText: "near misses; safety-layer" })).toContainText(
+    "18 near misses; safety-layer interventions: 36.",
   );
 });

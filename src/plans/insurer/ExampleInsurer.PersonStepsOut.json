@@ -1,0 +1,11 @@
+{
+  "owner": "insurer",
+  "name": "ExampleInsurer.PersonStepsOut",
+  "description": "An example insurer's test: a person steps out from behind a shelf, anywhere from 0.5 m to 3 m ahead of the robot.",
+  "version": "0.1.0",
+  "scenario": "ExampleScenarios.PersonStepsOut",
+  "parameters": {
+    "stepOutTime": 1.0,
+    "stepOutGap": { "UniformDistribution": { "range": { "lowerLimit": 0.5, "upperLimit": 3.0 } } }
+  }
+}

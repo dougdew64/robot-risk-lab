@@ -1,0 +1,11 @@
+{
+  "name": "ExampleStudy.grid",
+  "title": "Example: two-layer robot, person steps out, a grid of 66 runs",
+  "description": "Every combination of 11 step-out distances, 3 braking decelerations and 2 payloads.",
+  "robot": "ExampleRobots.TwoLayerAMR",
+  "scenario": "ExampleScenarios.PersonStepsOut",
+  "insurer": "insurer/ExampleInsurer.PersonStepsOut.grid.json",
+  "vendor": "vendor/ExampleRobots.TwoLayerAMR.grid.json",
+  "operator": "operator/ExampleWarehouse.grid.json",
+  "method": "deterministic"
+}

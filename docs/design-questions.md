@@ -32,13 +32,13 @@ checks the results against closed-form answers.
 What passes between a robot and a scenario. It is the hardest decision to change later, because
 every robot and every scenario depends on it.
 
-**Today (provisional).** `MobileRobot` 0.1 is one-dimensional: a robot moving along a straight path.
+**Today (provisional).** `MobileRobot` 0.2 is one-dimensional: a robot moving along a straight path.
 
 | Direction | Variables |
 |---|---|
 | Scenario → robot | `obstacleDistance`: distance along the path to the nearest obstacle ahead |
-| Scenario sets, at the start | `v0`: the robot's starting speed (the scenario binds it with `final`) |
-| Robot → scenario | `x`, `v`: distance travelled and speed; `m`: mass, for harm assessment |
+| Operator's configuration | `speedLimit`: the robot travels at it, and every scenario starts the robot at it (question 3) |
+| Robot → scenario and assessment | `x`, `v`: distance travelled and speed; `m`: mass; `bumperStiffness`, `contactArea`: its front contact surface, for contact force and pressure (question 2) |
 
 **Decided: two levels.** Real robots run real controller software (C/C++, often generated from
 Simulink), which expects what real sensors produce, not a perception result. So the interface splits
@@ -90,8 +90,7 @@ structure:
 
 1. **Scenarios are the test protocols, and they measure.** They record contact speed, the body
    region struck, the closest approach, and safety-layer interventions. They don't rate.
-2. **A shared, versioned assessment library** (`RiskLab.Assessment`, not yet written) holds the
-   body-region data and the contact calculation. **Separate rating guidelines** turn measurements
+2. **A shared, versioned assessment** holds the body-region data and the contact calculation. **Separate rating guidelines** turn measurements
    into ratings per body region, worst measure wins. Both belong to the testing side, not to robot
    vendors and not to individual scenarios.
 3. **The robot interface gains contact properties** (for example, bumper stiffness and contact
@@ -123,17 +122,33 @@ raises crash risk, and that the most severe near-crashes are the best surrogates
 - Near-miss measures (closest approach, safety-layer interventions) are recorded separately and
   labelled as surrogates, never mixed into harm.
 
-**Today.** Scenarios still compute `impactSpeed` and `impactEnergy` themselves, and the page looks
-for `impactSpeed`, `gap`, `robot.t_navBrake` and `robot.t_safetyTrip` by name. A controller's
-manifest already declares its events, which the co-simulation records under the same names as the
-all-Modelica robot's; scenarios could declare their measurements the same way.
+**Implemented.**
+
+| Piece | Where | IIHS counterpart |
+|---|---|---|
+| Measurements: contact speed (`impactSpeed`), distance to the person over time (`gap`) | each scenario model | the test protocol and its instrumented dummy |
+| Body region struck | `bodyRegion` of each scenario in `CATALOG` ([`src/study.js`](../src/study.js)) | the protocol's choice of dummy |
+| Body-region effective masses and stiffnesses (**placeholders**) | [`src/assessment/body-regions.json`](../src/assessment/body-regions.json) | dummy and injury research |
+| Contact force and pressure from the measurements, closest approach, outcome category | [`src/assessment.js`](../src/assessment.js) | criteria computed from dummy readings, such as HIC from accelerations |
+| Limits, rating boundaries, near-miss threshold (**placeholders**) | [`src/assessment/rating-guidelines.json`](../src/assessment/rating-guidelines.json), versioned | the rating guidelines |
+
+- The contact model is ISO/TS 15066's transient-contact method: an inelastic collision with the body
+  region and the robot's bumper as springs in series, giving a peak force of v·√(μk), where μ is the
+  reduced mass and k the combined stiffness.
+- **The rating guidelines are a data file applied after the run**, not Modelica, as IIHS's are a
+  separate document from its test protocols.
+- Ratings use boundaries at 0.8, 1.0 and 1.2 times each limit. Following IIHS, the
+  Acceptable/Marginal boundary is the limit itself, and a value on a boundary gets the better rating.
+- A run without contact whose closest approach is 0.5 m or less is a near miss (a placeholder
+  threshold). Safety-layer interventions are read from `robot.t_safetyTrip`, when the robot has one.
+- The page shows each run's assessment, with a placeholder notice. [`tests/assessment.test.mjs`](../tests/assessment.test.mjs)
+  checks the arithmetic against hand calculations.
 
 **Open.**
-- Which body region a scenario strikes, and how: a fixed choice per scenario, as IIHS fixes its
-  dummies, or a parameter a sweep varies?
-- What threshold makes a closest approach count as a near miss.
-- Whether the rating guidelines are Modelica, or a data file applied to results after the run (as
-  IIHS's are a separate document from its test protocols).
+- Real values from ISO/TS 15066 or ISO 10218-2:2025, and whether R15.08 or another mobile-robot
+  standard should replace the extrapolation.
+- Whether a scenario should strike several body regions, or let a sweep vary the region.
+- How scenarios declare their measurements, so the assessment doesn't look them up by name.
 
 **Sources.** [IIHS moderate overlap 2.0 rating guidelines](https://iihs.org/media/6e36bcef-fcdd-4a22-a2b2-cf9390b6ff6c/zVAeaQ/Ratings/Protocols/current/Moderate%202.0%20Rating%20guidelines%20Phase%202_FINAL_May2024.pdf);
 [IIHS pedestrian front crash prevention](https://iihs.org/ratings/about-our-tests/front-crash-prevention-pedestrian);
@@ -146,25 +161,74 @@ all-Modelica robot's; scenarios could declare their measurements the same way.
 Sweeps vary parameters and initial conditions across their plausible ranges. Each range has an
 owner.
 
-**Today (provisional).** Parameters and their limits are declared in the models, using standard
-Modelica attributes (`unit`, `min`, `max`). The page reads them through Rumoca's
-`model_parameter_metadata`, and they split along the same line as the models:
+**Decided: three owners, each in a separate file, kept apart from the models.**
 
-- Robot parameters (`robot.m`, `robot.sensorRange`, `robot.t_react`, `robot.a_brake`): the vendor's.
-- Scenario parameters (`personDistance`, `robotSpeed`): the insurer's.
+| Owner | States | Example | Precedent |
+|---|---|---|---|
+| **Insurer** (the test suite) | Distributions over **scenario** parameters | step-out gap uniform from 0.5 to 3 m | OpenSCENARIO's parameter value distribution files; Euro NCAP's robustness layers |
+| **Robot vendor** | The robot's specifications, **with tolerances**, and which settings an operator may configure, within what limits | braking 2.0 ± 0.2 m/s² | a datasheet. These are *claims*; see question 4 |
+| **Operator** (the insured) | **Configuration**: speed limit, payload, safety-field settings | speed limit 1.5 m/s | the operational design domain: what they actually run |
 
-No ranges or distributions exist yet, and there are no sweeps.
+- **Models declare what is physically valid** (`min`, `max`). **The files declare what to test.**
+  This follows ASAM OpenSCENARIO, whose distribution file is separate from, and refers to, the
+  scenario file. SSP likewise keeps parameter values in separate files from the system they
+  configure.
+- **The robot's speed is the operator's configuration, not the scenario's.** An insurer's test
+  shouldn't decide how fast the insured's robot drives. The robot's speed limit moves into the
+  robot interface, and scenarios start the robot at that speed.
+- **A study plan combines the three files**, with the method, the number of runs and the random
+  seed. In automated driving's terms (from the PEGASUS project), a scenario model with parameter
+  ranges is a *logical scenario*, and each run of a plan is a *concrete scenario*.
+
+**Decided: the plan format follows OpenSCENARIO's distribution vocabulary, in JSON.** Distributions
+are **deterministic** (`DistributionRange`, `DistributionSet`) or **stochastic**
+(`UniformDistribution`, `NormalDistribution`, `ProbabilityDistributionSet`, ...), as in
+OpenSCENARIO XML's parameter value distribution file. A seed and number of runs are set once for the
+whole plan.
+
+**Methods.** Grids and random sampling come straight from OpenSCENARIO. Searching for failures, and
+estimating how rare they are, isn't standardized; it will be the project's own addition, built on the
+same plan format.
+
+**Autonomy.** The two-layer example shows why operator settings belong in the analysis: the same
+protective field that stops the robot in time at 1.5 m/s fails at 2 m/s. Faults also become sweep
+dimensions (navigation working or failed), and sweeps should search for the worst cases, not only
+sample typical ones, because autonomy tends to fail in rare situations.
+
+**Implemented.** [`src/sweep.js`](../src/sweep.js), shared by the browser and Node.
+
+| File | Owner | Example |
+|---|---|---|
+| [`src/plans/insurer/`](../src/plans/insurer/) | insurer | `stepOutGap`: `UniformDistribution` from 0.5 to 3 m |
+| [`src/plans/vendor/`](../src/plans/vendor/) | robot vendor | `a_brake`: `NormalDistribution`, mean 2.0, variance 0.01, within 1.8 to 2.2; `configurable`: `speedLimit` from 0.3 to 2.0 m/s, ... |
+| [`src/plans/operator/`](../src/plans/operator/) | operator | `speedLimit`: 1.5; `m`: `UniformDistribution` from 550 to 750 kg |
+| [`src/plans/*.json`](../src/plans/) | whoever runs the study | the three files, method, runs, seed |
+
+- **Ownership is enforced.** The insurer may set only scenario parameters. The vendor may set only
+  robot parameters it hasn't left to operators. The operator may set only what the vendor lists as
+  configurable, within the vendor's limits. Every value must also be within the model's `min` and
+  `max`.
+- **Deterministic plans** run every combination of their values (a grid). **Stochastic plans** draw
+  their samples from a seeded generator, so a plan always gives the same runs, in any browser or in
+  Node.
+- Every run is assessed (question 2) and the results summarized: outcome counts, body-region
+  ratings, the worst contact, near misses and safety-layer interventions.
+- Run a plan with `npm run sweep -- src/plans/ExampleStudy.grid.json`, or in the demo page's "Study
+  plans" section. [`tests/sweep.test.mjs`](../tests/sweep.test.mjs) checks the expansion, the
+  ownership rules and spot runs against hand calculations.
 
 **Open.**
-- Where ranges live: in the models, or in a separate study configuration?
-- Operator settings (speed limit, payload) belong to neither the vendor nor the insurer. Where do
-  they go? `robotSpeed` is a scenario parameter today, but it's arguably the operator's speed limit.
-- Distributions (uniform, normal, from data) versus plain ranges.
+- Joint distributions: parameters that vary together, which OpenSCENARIO calls multi-parameter
+  distributions.
+- Fault injection as a sweep dimension. A fault such as `navFault` is a robot parameter today, so
+  only the vendor's file could vary it, though it's a test condition (see question 1).
+- Searching for failures, and estimating how rare they are.
+- Where operator configuration comes from in practice: a policy application, or data from the
+  robot's fleet management system.
 
-**Autonomy.** The two-layer example shows operator settings matter directly: the same protective
-field that stops the robot in time at 1.5 m/s fails at 2 m/s. Faults also become sweep dimensions
-(navigation working or failed), and sweeps should search for the worst cases, not only sample
-typical ones, because autonomy tends to fail in rare situations.
+**Sources.** [ASAM OpenSCENARIO XML, parameter value distribution file](https://openscenario.asam.net/ASAM_OpenSCENARIO_XML/latest/09_reuse_mechanisms/09_03_parameter_distribution.html);
+[PEGASUS scenario levels (DLR)](https://elib.dlr.de/196996/1/INSIGHT%20-%202023%20-%20Neurohr.pdf);
+[Euro NCAP robustness layers (ESV26-256)](https://static.nhtsa.gov/esv/pdf/ESV/Proceedings/28/ESV26-256.pdf).
 
 ## 4. Trust and model credibility
 

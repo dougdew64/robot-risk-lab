@@ -3,7 +3,7 @@
 // against closed-form answers worked out by hand.
 //
 // SimpleAMR in PersonAhead, with sensor range R, delay t_r, deceleration a,
-// starting speed v0 and the person d metres ahead:
+// speed limit v0 (it starts the scenario at that speed) and the person d metres ahead:
 //   detection time  t_d = 0 if d <= R, else (d - R) / v0
 //   braking starts  at t_d + t_r, after travelling v0 * (t_d + t_r)
 //   stopping distance = v0 * (t_d + t_r) + v0^2 / (2a)
@@ -63,9 +63,11 @@ test("a person beyond the stopping distance is never reached", () => {
 });
 
 test("robot parameters and scenario parameters can both be overridden", () => {
-  // Robot: half the deceleration, half the mass. Scenario: faster start.
-  // v0 = 3, a = 1: stops at 0.9 + 4.5 = 5.4 m; at 1 m, v^2 = 9 - 2*0.1 = 8.8.
-  const run = study({ "robot.a_brake": 1, "robot.m": 700, robotSpeed: 3 });
+  // Robot: half the deceleration, half the mass, and the operator's speed
+  // limit raised to 3 m/s. Scenario: the person 1 m ahead (its default, set
+  // explicitly). v0 = 3, a = 1: stops at 0.9 + 4.5 = 5.4 m; at 1 m,
+  // v^2 = 9 - 2*0.1 = 8.8.
+  const run = study({ "robot.a_brake": 1, "robot.m": 700, "robot.speedLimit": 3, personDistance: 1 });
   close(stoppingFacts(run, "robot.").stoppingDistance, 5.4, 1e-3, "stopping distance");
   close(finalValue(run, "impactSpeed"), Math.sqrt(8.8), 1e-3, "impact speed");
   close(finalValue(run, "impactEnergy"), 0.5 * 700 * 8.8, 1, "impact energy");
@@ -87,12 +89,13 @@ test("the scenario ends the run once the robot has stopped", () => {
   close(run.time[run.time.length - 1], 1.3, 5e-3, "end of run");
 });
 
-test("the study's parameters are read from the models, and the scenario's settings are hidden", () => {
+test("the study's parameters are read from the models", () => {
   const { source, model } = composeStudy(library, choice);
   const params = parseParameters(rumoca.model_parameter_metadata(source, model));
   const names = params.map((p) => p.name).sort();
   assert.deepEqual(names, [
-    "endWhenRobotStops", "personDistance", "robot.a_brake", "robot.m", "robot.sensorRange", "robot.t_react", "robotSpeed",
+    "endWhenRobotStops", "personDistance", "robot.a_brake", "robot.bumperStiffness", "robot.contactArea",
+    "robot.m", "robot.sensorRange", "robot.speedLimit", "robot.t_react",
   ]);
   // endWhenRobotStops controls the run rather than describing the situation,
   // so the page doesn't offer it.
@@ -100,8 +103,9 @@ test("the study's parameters are read from the models, and the scenario's settin
   const brake = params.find((p) => p.name === "robot.a_brake");
   assert.equal(brake?.unit, "m/s2");
   assert.equal(brake?.defaultValue, 2);
-  // robot.v0 is set by the scenario (`final v0 = robotSpeed`), so it cannot be overridden.
-  assert.throws(() => study({ "robot.v0": 9 }));
+  // The robot's speed is the operator's configuration (robot.speedLimit), not
+  // the scenario's: the scenario has no speed parameter of its own.
+  assert.throws(() => study({ robotSpeed: 3 }));
 });
 
 test("every robot in the catalog runs in every scenario in the catalog", () => {
@@ -140,7 +144,7 @@ test("navigation alone stops the robot at its standoff distance, and the safety 
   // Person 6 m ahead, v0 = 1.5. Navigation brakes at a_nav = 0.5 once the gap
   // is 1 + 1.5^2 / (2 * 0.5) = 3.25 m, i.e. at x = 2.75 m, t = 1.8333 s.
   // It stops at x = 5 m (gap 1 m) at t = 1.8333 + 1.5 / 0.5 = 4.8333 s.
-  const r = run(twoLayer, { personDistance: 6, robotSpeed: 1.5 });
+  const r = run(twoLayer, { personDistance: 6, "robot.speedLimit": 1.5 });
   const facts = stoppingFacts(r, "robot.");
   close(facts.stoppingDistance, 5.0, 1e-3, "stopping distance");
   close(facts.stoppingTime, 4.8333, 5e-3, "stopping time");
@@ -153,7 +157,7 @@ test("with a navigation fault, the safety layer alone stops the robot short of t
   // Navigation never sees the person. The robot holds 1.5 m/s until the gap
   // is P = 0.8 m (x = 5.2 m, t = 3.4667 s), then after t_s = 0.1 s brakes at
   // 2 m/s^2: 0.15 + 1.5^2 / 4 = 0.7125 m more, stopping 0.0875 m short.
-  const r = run(twoLayer, { personDistance: 6, robotSpeed: 1.5, "robot.navFault": 1 });
+  const r = run(twoLayer, { personDistance: 6, "robot.speedLimit": 1.5, "robot.navFault": 1 });
   close(stoppingFacts(r, "robot.").stoppingDistance, 5.9125, 1e-3, "stopping distance");
   close(finalValue(r, "robot.t_safetyTrip"), 3.4667, 1e-3, "safety trip");
   assert.equal(finalValue(r, "robot.t_navBrake"), NEVER, "navigation never brakes");
@@ -165,7 +169,7 @@ test("the safety layer's protection depends on speed: too fast for the protectiv
   // As above at 2 m/s: after the trip it needs 0.2 + 4 / 4 = 1.2 m, more than
   // the 0.8 m field. Braking starts 0.6 m from the person:
   // v^2 = 4 - 2 * 2 * 0.6 = 1.6, E = 0.5 * 600 * 1.6 = 480 J.
-  const r = run(twoLayer, { personDistance: 6, robotSpeed: 2, "robot.navFault": 1 });
+  const r = run(twoLayer, { personDistance: 6, "robot.speedLimit": 2, "robot.navFault": 1 });
   close(finalValue(r, "impactSpeed"), Math.sqrt(1.6), 1e-3, "impact speed");
   close(finalValue(r, "impactEnergy"), 480, 1, "impact energy");
 });
@@ -200,7 +204,7 @@ test("a person stepping out, with a navigation fault: the safety layer alone cop
 test("the simple robot in the step-out scenario detects the person the moment they step out", () => {
   // Within its 5 m range at once: 0.3 s at 1.5 m/s, then 1.5^2 / 4 braking,
   // 1.0125 m in all, stopping 0.4875 m short at t = 1 + 0.3 + 0.75.
-  const r = run({ robot: "ExampleRobots.SimpleAMR", scenario: "ExampleScenarios.PersonStepsOut" });
+  const r = run({ robot: "ExampleRobots.SimpleAMR", scenario: "ExampleScenarios.PersonStepsOut" }, { "robot.speedLimit": 1.5 });
   close(finalValue(r, "robot.t_detect"), 1.0, 1e-3, "detection time");
   close(finalValue(r, "gap"), 0.4875, 1e-3, "final gap");
   close(stoppingFacts(r, "robot.").stoppingTime, 2.05, 5e-3, "stopping time");

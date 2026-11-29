@@ -44,10 +44,12 @@ function cosim(scenario, overrides = {}) {
     { scenario, robot: manifest.plant },
     { inputs: controllerInputs(manifest) },
   );
-  // The all-Modelica robot's "robot.x" parameters are the controller's "robot.controller.x".
+  // The all-Modelica robot's decision-making parameters ("robot.x") are the
+  // controller's ("robot.controller.x"); the body's stay with the plant.
+  const body = ["robot.m", "robot.speedLimit", "robot.bumperStiffness", "robot.contactArea"];
   const renamed = Object.fromEntries(
     Object.entries(overrides).map(([k, v]) =>
-      k.startsWith("robot.") && k !== "robot.m" ? [CONTROLLER_PREFIX + k.slice(6), v] : [k, v],
+      k.startsWith("robot.") && !body.includes(k) ? [CONTROLLER_PREFIX + k.slice(6), v] : [k, v],
     ),
   );
   return runCoSimulation({ rumoca, source, model, manifest, controller, overrides: renamed, tEnd: 60 });
@@ -65,9 +67,9 @@ function close(actual, expected, tolerance, what) {
 
 const NEVER = 1e9;
 const CASES = [
-  ["person standing 6 m ahead", "ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 1.5 }],
-  ["… with a navigation fault", "ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 1.5, "robot.navFault": 1 }],
-  ["… at 2 m/s", "ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 2, "robot.navFault": 1 }],
+  ["person standing 6 m ahead", "ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 1.5 }],
+  ["… with a navigation fault", "ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 1.5, "robot.navFault": 1 }],
+  ["… at 2 m/s", "ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 2, "robot.navFault": 1 }],
   ["person steps out", "ExampleScenarios.PersonStepsOut", {}],
   ["… with a navigation fault", "ExampleScenarios.PersonStepsOut", { "robot.navFault": 1 }],
 ];
@@ -76,7 +78,7 @@ for (const [label, scenario, overrides] of CASES) {
   test(`C controller agrees with the all-Modelica robot, within sampling: ${label}`, () => {
     const a = modelica(scenario, overrides);
     const b = cosim(scenario, overrides);
-    const v0 = overrides.robotSpeed ?? 1.5;
+    const v0 = overrides["robot.speedLimit"] ?? 1.5;
     // Up to one period late to notice, and one more to act: at most 2T at speed v0.
     close(stoppingFacts(b, "robot.").stoppingDistance, stoppingFacts(a, "robot.").stoppingDistance, 2 * v0 * T + 1e-3, "stopping distance");
     close(stoppingFacts(b, "robot.").stoppingTime, stoppingFacts(a, "robot.").stoppingTime, 2 * T + 1e-3, "stopping time");
@@ -96,7 +98,7 @@ test("the sampled system matches a hand calculation exactly", () => {
   // to see it is t = 3.47 s. Braking starts at the first sample at least
   // t_react = 0.1 s later, t = 3.57 s, at x = 1.5 * 3.57 = 5.355 m. It then
   // stops after 1.5^2 / (2 * 2) = 0.5625 m, at x = 5.9175 m, t = 4.32 s.
-  const run = cosim("ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 1.5, "robot.navFault": 1 });
+  const run = cosim("ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 1.5, "robot.navFault": 1 });
   close(finalValue(run, "robot.t_safetyTrip"), 3.47, 1e-6, "safety trip");
   close(stoppingFacts(run, "robot.").stoppingDistance, 5.9175, 1e-6, "stopping distance");
   close(stoppingFacts(run, "robot.").stoppingTime, 4.32, 1e-6, "stopping time");
@@ -110,7 +112,7 @@ test("sampling makes a real difference to harm: the C controller reaches the per
   // t = 2.61 s; braking starts at t = 2.71 s, x = 5.42 m, 0.585 m from the
   // person: v^2 = 4 - 4 * 0.585 = 1.66. Noticing and acting at sample times
   // adds about 2% to the impact speed. Timing is part of the physics.
-  const overrides = { personDistance: 6.005, robotSpeed: 2, "robot.navFault": 1 };
+  const overrides = { personDistance: 6.005, "robot.speedLimit": 2, "robot.navFault": 1 };
   close(finalValue(modelica("ExampleScenarios.PersonAhead", overrides), "impactSpeed"), Math.sqrt(1.6), 1e-3, "continuous");
   close(finalValue(cosim("ExampleScenarios.PersonAhead", overrides), "impactSpeed"), Math.sqrt(1.66), 1e-3, "sampled");
 });

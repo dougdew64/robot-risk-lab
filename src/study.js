@@ -19,7 +19,7 @@ export const STUDY_MODEL = "Study";
  * from that controller, compiled to WebAssembly (src/controllers/), and the
  * study is run as a co-simulation (src/cosim.js).
  *
- * @type {{ robots: { model: string, title: string, controller?: string }[], scenarios: { model: string, title: string }[] }}
+ * @type {{ robots: { model: string, title: string, controller?: string }[], scenarios: { model: string, title: string, bodyRegion: string }[] }}
  */
 export const CATALOG = {
   robots: [
@@ -31,9 +31,11 @@ export const CATALOG = {
       controller: "ExampleTwoLayer",
     },
   ],
+  // Each scenario names the body region the robot would strike, as a crash-test
+  // protocol chooses its dummy. See src/assessment.js.
   scenarios: [
-    { model: "ExampleScenarios.PersonAhead", title: "Example: person standing ahead" },
-    { model: "ExampleScenarios.PersonStepsOut", title: "Example: person steps out suddenly" },
+    { model: "ExampleScenarios.PersonAhead", title: "Example: person standing ahead", bodyRegion: "LowerLeg" },
+    { model: "ExampleScenarios.PersonStepsOut", title: "Example: person steps out suddenly", bodyRegion: "LowerLeg" },
   ],
 };
 

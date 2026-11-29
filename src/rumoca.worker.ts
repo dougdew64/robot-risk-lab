@@ -5,13 +5,20 @@
 //   simulate:   run a model and return the raw result
 //   cosimulate: run a model as a co-simulation with a robot controller
 //               compiled to WebAssembly (see src/cosim.js)
+//   sweep:      run a study plan, assessing every run (see src/sweep.js),
+//               reporting progress as it goes
 // Each request carries an id, and its reply carries the same id, so the page
 // can tell which request a reply answers.
 
 import init, { WasmSimulationSession, model_parameter_metadata, simulate_model } from "@cognipilot/rumoca";
-import { runCoSimulation, type ControllerExports } from "./cosim.js";
-import { runToJson } from "./simulation.js";
+import { controllerParameters, runCoSimulation, type ControllerExports } from "./cosim.js";
+import { parseSimulation, runToJson } from "./simulation.js";
+import { parseParameters } from "./study.js";
+import { expandPlan, runPlan, summarize } from "./sweep.js";
 import { CONTROLLERS } from "./controllers";
+import { planFiles } from "./plans";
+import bodyRegions from "./assessment/body-regions.json";
+import ratingGuidelines from "./assessment/rating-guidelines.json";
 
 export type WorkerRequest =
   | { kind: "describe"; id: number; source: string; model: string }
@@ -32,6 +39,17 @@ export type WorkerRequest =
       controller: string;
       tEnd: number;
       overrides: Record<string, number>;
+    }
+  | {
+      kind: "sweep";
+      id: number;
+      plan: string;
+      source: string;
+      model: string;
+      // The study for listing its parameters (see composeStudy's holdInputsAtZero).
+      listingSource: string;
+      controller: string | null;
+      bodyRegion: string;
     };
 
 // The raw JSON string Rumoca returned, or what went wrong.
@@ -42,7 +60,9 @@ export type WorkerMessage =
   | { kind: "ready" }
   | { kind: "load-failed"; error: string }
   | { kind: "described"; id: number; outcome: Outcome }
-  | { kind: "simulated"; id: number; outcome: Outcome };
+  | { kind: "simulated"; id: number; outcome: Outcome }
+  | { kind: "progress"; id: number; done: number; total: number }
+  | { kind: "swept"; id: number; outcome: Outcome };
 
 function send(message: WorkerMessage) {
   self.postMessage(message);
@@ -99,6 +119,53 @@ async function answer(request: WorkerRequest): Promise<string> {
       // In the same shape as simulate_model's result, so the page reads both alike.
       return runToJson(run);
     }
+    case "sweep": {
+      const controller = request.controller ? await loadController(request.controller) : null;
+      const manifest = request.controller ? CONTROLLERS[request.controller].manifest : null;
+      const parameters = [
+        ...parseParameters(model_parameter_metadata(request.listingSource, request.model)),
+        ...(manifest ? controllerParameters(manifest) : []),
+      ];
+      const files = planFiles(request.plan);
+      const runs = expandPlan(files, parameters);
+      const simulate = (overrides: Record<string, number>) =>
+        controller && manifest
+          ? runCoSimulation({
+              rumoca: { WasmSimulationSession },
+              source: request.source,
+              model: request.model,
+              manifest,
+              controller,
+              overrides,
+              tEnd: 60,
+            })
+          : parseSimulation(simulate_model(request.source, request.model, 60, 0.001, "auto", JSON.stringify(overrides)));
+      let reported = 0;
+      const results = runPlan({
+        runs,
+        simulate,
+        bodyRegion: request.bodyRegion,
+        bodyRegions,
+        guidelines: ratingGuidelines as Parameters<typeof runPlan>[0]["guidelines"],
+        // At most about 50 progress messages, however many runs.
+        onProgress: (done, total) => {
+          if (done === total || done - reported >= total / 50) {
+            reported = done;
+            send({ kind: "progress", id: request.id, done, total });
+          }
+        },
+      });
+      return JSON.stringify({
+        summary: summarize(results),
+        versions: {
+          insurer: `${files.insurer.name} ${files.insurer.version}`,
+          vendor: `${files.vendor.name} ${files.vendor.version}`,
+          operator: `${files.operator.name} ${files.operator.version}`,
+          bodyRegions: bodyRegions.version,
+          ratingGuidelines: ratingGuidelines.version,
+        },
+      });
+    }
   }
 }
 
@@ -110,5 +177,6 @@ self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   } catch (error) {
     outcome = { ok: false, error: String(error) };
   }
-  send({ kind: request.kind === "describe" ? "described" : "simulated", id: request.id, outcome });
+  const kind = request.kind === "describe" ? "described" : request.kind === "sweep" ? "swept" : "simulated";
+  send({ kind, id: request.id, outcome });
 };

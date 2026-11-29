@@ -1,0 +1,13 @@
+{
+  "name": "ExampleStudy.random",
+  "title": "Example: two-layer robot, person steps out, 200 random runs",
+  "description": "The example insurer's step-out test, run 200 times with the vendor's tolerances and the operator's varying payload, sampled at random.",
+  "robot": "ExampleRobots.TwoLayerAMR",
+  "scenario": "ExampleScenarios.PersonStepsOut",
+  "insurer": "insurer/ExampleInsurer.PersonStepsOut.json",
+  "vendor": "vendor/ExampleRobots.TwoLayerAMR.json",
+  "operator": "operator/ExampleWarehouse.json",
+  "method": "stochastic",
+  "runs": 200,
+  "seed": 1
+}

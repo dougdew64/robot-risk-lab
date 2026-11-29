@@ -1,0 +1,15 @@
+{
+  "owner": "vendor",
+  "name": "ExampleRobots.TwoLayerAMR.grid",
+  "description": "The same specifications for a grid: braking at the low end, middle and high end of its tolerance.",
+  "version": "0.1.0",
+  "robot": "ExampleRobots.TwoLayerAMR",
+  "specifications": {
+    "a_brake": { "DistributionSet": { "elements": [1.8, 2.0, 2.2] } }
+  },
+  "configurable": {
+    "speedLimit": { "lowerLimit": 0.3, "upperLimit": 2.0 },
+    "m": { "lowerLimit": 500, "upperLimit": 800 },
+    "protectiveField": { "lowerLimit": 0.5, "upperLimit": 2.0 }
+  }
+}

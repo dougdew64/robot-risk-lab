@@ -101,6 +101,7 @@ the example.</p>
         <li><a href="#node">Node.js and npm</a></li>
         <li><a href="#vite">Vite</a></li>
         <li><a href="#tests">The tests: <code>node:test</code> and Playwright</a></li>
+        <li><a href="#assess">Assessing runs, and study plans</a></li>
       </ol>
     </li>
     <li><a href="#dev-vs-build">Development mode and the production build</a></li>
@@ -235,11 +236,15 @@ models and sweep logic are added.</p>
   <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Combines a robot and a scenario into a study; lists the robots and scenarios on offer. Shared by the page and the tests.</td></tr>
   <tr><td><code>src/cosim.js</code></td><td>JavaScript</td><td>Runs a robot whose controller is compiled to WebAssembly: steps the robot's body in Rumoca and calls the controller every sample period. Shared by the page's worker and the tests.</td></tr>
   <tr><td><code>src/controllers/</code></td><td>C, JSON, WebAssembly</td><td>Robot controllers: each a compiled <code>controller.wasm</code> and a <code>controller.json</code> manifest. Today: <code>ExampleTwoLayer</code>, with its C source.</td></tr>
+  <tr><td><code>src/assessment.js</code>, <code>src/assessment/</code></td><td>JavaScript, JSON</td><td>Turns a run's measurements into contact forces, ratings, outcome categories and near-miss measures, using placeholder body-region data and rating guidelines.</td></tr>
+  <tr><td><code>src/sweep.js</code>, <code>src/plans/</code></td><td>JavaScript, JSON</td><td>Study plans: the insurer's, vendor's and operator's files, and the code that expands a plan into runs, runs them and summarizes the results.</td></tr>
   <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output: the whole run, where the robot stopped, a variable's final value. Shared by the page and the tests.</td></tr>
   <tr><td colspan="3"><strong>The tests</strong></td></tr>
   <tr><td><code>tests/smoke.test.mjs</code></td><td>JavaScript</td><td>Runs EmergencyStop in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
   <tr><td><code>tests/study.test.mjs</code></td><td>JavaScript</td><td>Runs studies in Node.js and checks them against exact formulas; runs every robot in every scenario.</td></tr>
   <tr><td><code>tests/cosim.test.mjs</code></td><td>JavaScript</td><td>Runs the C controller with the robot's body, and checks it against the all-Modelica version and hand calculations.</td></tr>
+  <tr><td><code>tests/assessment.test.mjs</code>, <code>tests/sweep.test.mjs</code></td><td>JavaScript</td><td>Check the assessment's forces and ratings, and study plans' expansion, ownership rules and runs, against hand calculations.</td></tr>
+  <tr><td><code>scripts/sweep.mjs</code></td><td>JavaScript</td><td>Runs a study plan in Node: <code>npm run sweep -- &lt;plan.json&gt;</code>.</td></tr>
   <tr><td><code>tests/browser/page.spec.ts</code></td><td>TypeScript</td><td>Opens the real page in Firefox and Chromium, clicks Simulate and checks the text it shows.</td></tr>
   <tr><td colspan="3"><strong>Documentation</strong></td></tr>
   <tr><td><code>README.md</code></td><td>Markdown</td><td>The repository's front page on GitHub.</td></tr>
@@ -853,12 +858,14 @@ can't be simulated on its own. It's a contract, not a robot.</p>
 <p class="file">src/models/RiskLab.mo (abridged)</p>
 <pre><code>package RiskLab "Shared definitions for robot risk studies"
   package Interfaces "What robots and scenarios exchange"
-    partial model MobileRobot "A mobile robot moving along a straight path. Version 0.1 ..."
+    partial model MobileRobot "A mobile robot moving along a straight path. Version 0.2 ..."
       input Real obstacleDistance(unit = "m") "Distance along the path to the nearest obstacle ahead";
-      parameter Real v0(unit = "m/s", min = 0) "Speed at the start of the scenario";
+      parameter Real speedLimit(unit = "m/s", min = 0) "Speed limit, configured by the operator";
       parameter Real m(unit = "kg", min = 0) "Robot plus payload mass";
+      parameter Real bumperStiffness(unit = "N/m", min = 1) "Stiffness of the robot's front contact surface";
+      parameter Real contactArea(unit = "m2", min = 1e-6) "Area of the robot's front surface that would touch a person";
       Real x(unit = "m", start = 0, fixed = true) "Distance travelled along the path";
-      Real v(unit = "m/s", start = v0, fixed = true) "Speed along the path";
+      Real v(unit = "m/s", start = speedLimit, fixed = true) "Speed along the path";
     end MobileRobot;
   end Interfaces;
 end RiskLab;</code></pre>
@@ -868,6 +875,10 @@ end RiskLab;</code></pre>
   gets their own package, so names never clash.</li>
   <li><strong><code>input</code></strong> marks a value that comes from outside: the scenario will
   supply <code>obstacleDistance</code>.</li>
+  <li><strong><code>speedLimit</code></strong> is the operator's setting: the robot travels at it, and
+  <code>start = speedLimit</code> starts every scenario at that speed. <code>m</code>,
+  <code>bumperStiffness</code> and <code>contactArea</code> are what the assessment needs to work out
+  the force of a contact (<a href="#assess">section 5.11</a>).</li>
   <li><strong><code>unit = "m"</code>, <code>min = 0</code></strong> are standard Modelica attributes.
   Rumoca reports them, which is how the page knows to label a field "(m)" and to refuse negative
   values.</li>
@@ -878,7 +889,8 @@ means "everything in MobileRobot, plus what follows". It adds its own parameters
 that make it move.</p>
 <p class="file">src/models/robots/ExampleRobots.mo (abridged)</p>
 <pre><code>model SimpleAMR "Mobile robot that brakes ... once an obstacle is within sensor range"
-  extends RiskLab.Interfaces.MobileRobot(m = 1400);
+  extends RiskLab.Interfaces.MobileRobot(
+    speedLimit = 2.0, m = 1400, bumperStiffness = 50000, contactArea = 0.01);
   parameter Real sensorRange(unit = "m", min = 0) = 5 "Obstacle detection range";
   parameter Real t_react(unit = "s", min = 0) = 0.3 "Delay from detection to full braking";
   parameter Real a_brake(unit = "m/s2", min = 0.1) = 2.0 "Braking deceleration";
@@ -909,8 +921,8 @@ must follow.</p>
 <pre><code>model PersonAhead "A person stands still in the robot's path. Does the robot stop in time?"
   replaceable model RobotModel = RiskLab.Interfaces.MobileRobot "The robot under test";
   parameter Real personDistance(unit = "m", min = 0) = 1.0 "Distance from the robot to the person at the start";
-  parameter Real robotSpeed(unit = "m/s", min = 0) = 2.0 "Robot's speed at the start";
-  RobotModel robot(final v0 = robotSpeed);
+  parameter Boolean endWhenRobotStops = true "End the run as soon as the robot has stopped ...";
+  RobotModel robot;
   Real gap(unit = "m") "Distance from the robot to the person";
   discrete Real impactSpeed(...) "Robot's speed on reaching the person (0 if it stops short)";
   discrete Real impactEnergy(...) "Robot's kinetic energy on reaching the person ...";
@@ -921,7 +933,7 @@ equation
     impactSpeed = robot.v;
     impactEnergy = 0.5 * robot.m * robot.v ^ 2;
   end when;
-  when robot.v &lt;= 0 then
+  when endWhenRobotStops and robot.v &lt;= 0 then
     terminate("the robot has stopped");
   end when;
 end PersonAhead;</code></pre>
@@ -929,14 +941,17 @@ end PersonAhead;</code></pre>
   <li><strong><code>RobotModel robot(...)</code></strong> puts one robot inside the scenario. From then
   on, the scenario refers to its variables with a dot: <code>robot.x</code>, <code>robot.v</code>,
   <code>robot.m</code>.</li>
-  <li><strong><code>final v0 = robotSpeed</code></strong>: the scenario sets the robot's starting
-  speed, and <code>final</code> stops anyone changing it from outside. That's why
-  <code>robot.v0</code> doesn't appear in the page's form, and Rumoca refuses an override for it.</li>
-  <li><strong>The outcomes</strong>, <code>impactSpeed</code> and <code>impactEnergy</code>, are
-  measured by the scenario, not the robot, just as a crash-test body measures the result rather than
-  the car maker.</li>
+  <li><strong>The scenario doesn't set the robot's speed.</strong> The robot starts at its own speed
+  limit, which is the operator's setting. An insurer's test shouldn't decide how fast the insured's
+  robot drives.</li>
+  <li><strong>The measurements</strong>, <code>impactSpeed</code>, <code>impactEnergy</code> and
+  <code>gap</code>, are taken by the scenario, not the robot, just as a crash-test body measures the
+  result rather than the car maker. The scenario measures; it doesn't rate
+  (<a href="#assess">section 5.11</a>).</li>
   <li><strong><code>terminate(...)</code></strong> ends the run. The scenario decides when its test is
-  over, so the page doesn't need to know how long any particular robot takes to stop.</li>
+  over, so the page doesn't need to know how long any particular robot takes to stop.
+  <code>endWhenRobotStops</code> lets a co-simulation turn this off, because Rumoca's stepped session
+  can't be read after <code>terminate</code> (see the controller section above).</li>
 </ul>
 
 <p><strong>4. A study</strong> isn't a file. <code>composeStudy</code> in <code>src/study.js</code>
@@ -1103,7 +1118,7 @@ build: {
 
 <table>
   <tr><th></th><th>Node test</th><th>Browser test</th></tr>
-  <tr><td>Files</td><td><code>tests/smoke.test.mjs</code> (EmergencyStop),<br><code>tests/study.test.mjs</code> (studies),<br><code>tests/cosim.test.mjs</code> (the C controller)</td><td><code>tests/browser/page.spec.ts</code></td></tr>
+  <tr><td>Files</td><td><code>tests/smoke.test.mjs</code> (EmergencyStop),<br><code>tests/study.test.mjs</code> (studies),<br><code>tests/cosim.test.mjs</code> (the C controller),<br><code>tests/assessment.test.mjs</code>, <code>tests/sweep.test.mjs</code></td><td><code>tests/browser/page.spec.ts</code></td></tr>
   <tr><td>Run with</td><td><code>npm test</code></td><td><code>npm run test:browser</code></td></tr>
   <tr><td>Question</td><td>Does the model, simulated by Rumoca, give the right physics?</td><td>Does the page, in a real browser, show the right answer?</td></tr>
   <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, <code>study.js</code>, the <code>.mo</code> files</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
@@ -1142,6 +1157,67 @@ without guessing how long it takes.</p>
 <p>Playwright uses its own copies of the browsers, downloaded once with
 <code>npx playwright install firefox chromium</code> into <code>~/.cache/ms-playwright</code>, not the
 Firefox you browse with.</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="assess">5.11 Assessing runs, and study plans</h3>
+
+<p>Two pieces turn simulations into evidence about risk. Both follow precedents, recorded in
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a> (questions 2 and 3).</p>
+
+<p><strong>Assessment: measure, then rate.</strong> IIHS, the insurer-funded crash-testing institute,
+separates measuring from rating. A test protocol has instrumented dummies record measurements; separate,
+versioned <em>rating guidelines</em> turn those into ratings of Good, Acceptable, Marginal or Poor for
+each body region, and a region's rating is its worst measure. This project does the same:</p>
+<ul>
+  <li>The <strong>scenario measures</strong>: the contact speed and the distance to the person over
+  time. Which body region it would strike is part of the scenario's protocol, listed in
+  <code>CATALOG</code>.</li>
+  <li><code>src/assessment.js</code> <strong>computes criteria</strong> from the measurements. For a
+  contact it uses the method of ISO/TS 15066 (the collaborative-robot safety standard): an inelastic
+  collision, with the body region and the robot's bumper acting as springs. The peak force is then
+  <code>F = v × √(μ × k)</code>, where <code>μ</code> is the <em>reduced mass</em>
+  <code>1 / (1/m_robot + 1/m_body)</code> and <code>k</code> the combined stiffness.</li>
+  <li><code>src/assessment/rating-guidelines.json</code> <strong>rates</strong> each measure against
+  limits, and holds the near-miss threshold.</li>
+</ul>
+<p class="file">src/assessment.js (abridged)</p>
+<pre><code>export function peakContactForce({ speed, robotMass, robotStiffness, region }) {
+  return speed * Math.sqrt(reducedMass(robotMass, region) * combinedStiffness(robotStiffness, region));
+}</code></pre>
+<p>Each run is also put in a category, as in IIHS's tests of automatic braking: <em>avoided</em>,
+<em>mitigated</em> (contact, after slowing down) or <em>not mitigated</em>. Near misses, such as
+stopping within 0.5 m of the person, are recorded separately from harm, as a <em>surrogate
+measure</em>: a stand-in for crashes, which are rarer, as used in naturalistic driving research.</p>
+<div class="note">
+<p><span class="label">The numbers are placeholders.</span> The body-region values and limits in
+<code>src/assessment/</code> are round numbers for demonstration, not taken from ISO/TS 15066, whose
+text the project doesn't have. Applying the standard's method to mobile robots is also an
+extrapolation. The files, the page and the docs all say so.</p>
+</div>
+
+<p><strong>Study plans: many runs, with three owners.</strong> One run is not a risk estimate. A
+study plan runs a study many times with its uncertain inputs varied. Each owner states their own
+uncertainties, in their own JSON file in <code>src/plans/</code>:</p>
+<table>
+  <tr><th>File</th><th>Owner</th><th>Says</th></tr>
+  <tr><td><code>insurer/…</code></td><td>Insurer</td><td>How the scenario varies: where and when the person steps out</td></tr>
+  <tr><td><code>vendor/…</code></td><td>Robot vendor</td><td>The robot's specifications, with tolerances, and which settings an operator may change, within what limits</td></tr>
+  <tr><td><code>operator/…</code></td><td>Operator</td><td>The robot's configuration: speed limit, protective field, payload</td></tr>
+</table>
+<p>The format follows ASAM OpenSCENARIO, a standard for automated-driving test scenarios. A
+<em>deterministic</em> distribution lists values to try; a <em>stochastic</em> one describes random
+values:</p>
+<p class="file">src/plans/insurer/ExampleInsurer.PersonStepsOut.json (abridged)</p>
+<pre><code>"parameters": {
+  "stepOutTime": 1.0,
+  "stepOutGap": { "UniformDistribution": { "range": { "lowerLimit": 0.5, "upperLimit": 3.0 } } }
+}</code></pre>
+<p><code>src/sweep.js</code> expands a plan into its runs. A deterministic plan runs every combination
+of values; a stochastic plan draws samples from a <em>seeded</em> random number generator, so the same
+plan always gives the same runs, in any browser and in Node. It also enforces ownership: an insurer's
+file may not touch the robot, and an operator may only set what the vendor allows. Every run is
+assessed, and the results are summarized. Try "Study plans" on the demo page, or in a terminal:</p>
+<pre><code>npm run sweep -- src/plans/ExampleStudy.grid.json</code></pre>
 
 <!-- ============================================================ -->
 <h2 id="dev-vs-build">6. Development mode and the production build</h2>
@@ -1465,16 +1541,16 @@ after a push.</p>
   fast <code>x</code> is changing.</dd>
   <dt>Event (Modelica)</dt><dd>A moment when a model's behaviour switches suddenly, such as the robot
   starting to brake.</dd>
+  <dt>Fault injection</dt><dd>Deliberately making part of a system fail, to check how the rest
+  responds. The two-layer robot's <code>navFault</code> does this.</dd>
+  <dt>FMI, FMU</dt><dd>The Functional Mock-up Interface, a standard for exchanging simulation
+  components between tools and organizations. A component packaged this way is an FMU.</dd>
   <dt>GitHub Actions</dt><dd>GitHub's service for running jobs, such as tests and builds, on its
   own machines when you push code.</dd>
   <dt>GitHub Pages</dt><dd>GitHub's free hosting for static websites. It hosts this project's demo and
   guide.</dd>
-  <dt>Fault injection</dt><dd>Deliberately making part of a system fail, to check how the rest
-  responds. The two-layer robot's <code>navFault</code> does this.</dd>
   <dt>Glue code</dt><dd>JavaScript, generated alongside a <code>.wasm</code> file, that loads it and
   makes its functions callable from JavaScript.</dd>
-  <dt>FMI, FMU</dt><dd>The Functional Mock-up Interface, a standard for exchanging simulation
-  components between tools and organizations. A component packaged this way is an FMU.</dd>
   <dt>gzip</dt><dd>A standard compression method. GitHub Pages compresses the simulator from 38 MB
   to about 12 MB on the way to the browser.</dd>
   <dt>Interface (Modelica)</dt><dd>A <code>partial model</code> saying what a model must provide,
@@ -1499,14 +1575,20 @@ after a push.</p>
   <dt>Parameter (Modelica)</dt><dd>A value fixed for the whole run, such as mass.</dd>
   <dt>Partial model</dt><dd>An incomplete Modelica model that can't be simulated on its own; used as
   an interface.</dd>
-  <dt>Push (git)</dt><dd>Sending your new commits to the copy of the repository on GitHub.</dd>
+  <dt>Placeholder value</dt><dd>A number standing in for a real one that isn't available yet. The
+  body-region values and limits are placeholders.</dd>
   <dt>Plant</dt><dd>In control engineering, the physical system being controlled: here, the robot's
   body (mass, motors, brakes, sensors), as distinct from its controller.</dd>
   <dt>Promise</dt><dd>An object standing for a value that will arrive later. <code>await</code>
   waits for it.</dd>
+  <dt>Push (git)</dt><dd>Sending your new commits to the copy of the repository on GitHub.</dd>
+  <dt>Rating guidelines</dt><dd>A separate, versioned document turning measurements into ratings, as
+  IIHS publishes for its tests. Here, <code>src/assessment/rating-guidelines.json</code>.</dd>
   <dt>Redeclare, replaceable</dt><dd>A <code>replaceable</code> part of a model can be swapped for
   another with <code>redeclare</code>. Scenarios hold the robot in a replaceable slot; a study
   redeclares it.</dd>
+  <dt>Reduced mass</dt><dd>For two bodies colliding, <code>1 / (1/m₁ + 1/m₂)</code>: the mass that
+  matters for the energy of the collision.</dd>
   <dt>Remote (git)</dt><dd>Another copy of the repository, such as the one on GitHub, named
   <code>origin</code>.</dd>
   <dt>Repository (repo)</dt><dd>A project folder together with its whole git history.</dd>
@@ -1514,18 +1596,24 @@ after a push.</p>
   protective field, that stops it whatever its navigation software decides.</dd>
   <dt>Scenario model</dt><dd>A situation a robot is tested in, written by an insurer as part of a
   test suite. It measures the outcomes.</dd>
+  <dt>Seed</dt><dd>The starting value of a pseudo-random number generator. The same seed gives the
+  same "random" numbers, so a study plan always gives the same runs.</dd>
   <dt>Software-in-the-loop (SIL)</dt><dd>Testing real controller software by connecting it to a
   simulated plant instead of real hardware.</dd>
-  <dt>Static site</dt><dd>A website made only of files, with no program running on the server.</dd>
   <dt>State (React)</dt><dd>Data that, when changed with its setter, makes React redraw.</dd>
+  <dt>Static site</dt><dd>A website made only of files, with no program running on the server.</dd>
   <dt>Study</dt><dd>One robot model placed into one scenario model, generated by
   <code>composeStudy</code>.</dd>
+  <dt>Study plan</dt><dd>A study run many times, with uncertain inputs varied as the insurer's,
+  vendor's and operator's files say.</dd>
+  <dt>Surrogate measure</dt><dd>A measure standing in for one that's too rare to count directly,
+  such as near misses for crashes.</dd>
   <dt>Type checker</dt><dd>A tool (<code>tsc</code>) that reads TypeScript's types and reports
   mismatches without running the code.</dd>
-  <dt>WebAssembly (wasm)</dt><dd>A fast, compact program format that browsers run, usually compiled
-  from languages like Rust or C++.</dd>
   <dt>Web Worker</dt><dd>A background thread for a page, which talks to the page only through
   messages.</dd>
+  <dt>WebAssembly (wasm)</dt><dd>A fast, compact program format that browsers run, usually compiled
+  from languages like Rust or C++.</dd>
   <dt>Workflow (GitHub Actions)</dt><dd>A YAML file in <code>.github/workflows/</code> saying what
   GitHub should run, and when.</dd>
   <dt>YAML</dt><dd>A plain-text settings format where indentation shows structure.</dd>

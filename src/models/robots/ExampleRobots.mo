@@ -3,7 +3,8 @@
 package ExampleRobots "Example robot models"
   model SimpleAMR
     "Mobile robot that brakes at constant deceleration once an obstacle is within sensor range"
-    extends RiskLab.Interfaces.MobileRobot(m = 1400);
+    extends RiskLab.Interfaces.MobileRobot(
+      speedLimit = 2.0, m = 1400, bumperStiffness = 50000, contactArea = 0.01);
     parameter Real sensorRange(unit = "m", min = 0) = 5 "Obstacle detection range";
     parameter Real t_react(unit = "s", min = 0) = 0.3 "Delay from detection to full braking";
     parameter Real a_brake(unit = "m/s2", min = 0.1) = 2.0 "Braking deceleration";
@@ -26,7 +27,8 @@ package ExampleRobots "Example robot models"
     // a simpler, safety-rated layer (for example, safety laser scanner fields)
     // that stops the robot whatever the navigation decides. See
     // docs/autonomy.md.
-    extends RiskLab.Interfaces.MobileRobot(m = 600);
+    extends RiskLab.Interfaces.MobileRobot(
+      speedLimit = 1.5, m = 600, bumperStiffness = 50000, contactArea = 0.01);
 
     // Navigation layer: plans a comfortable stop short of any obstacle it sees.
     // Not safety-rated: its perception can fail.
@@ -75,7 +77,8 @@ package ExampleRobots "Example robot models"
     // Only the physics is here. Its acceleration comes from a controller
     // written in C and compiled to WebAssembly (src/controllers/), coupled to
     // this model by a co-simulation (src/cosim.js). See docs/real-controllers.md.
-    extends RiskLab.Interfaces.MobileRobot(m = 600);
+    extends RiskLab.Interfaces.MobileRobot(
+      speedLimit = 1.5, m = 600, bumperStiffness = 50000, contactArea = 0.01);
     input Real a_cmd(unit = "m/s2") "Acceleration commanded by the controller";
   equation
     der(x) = v;

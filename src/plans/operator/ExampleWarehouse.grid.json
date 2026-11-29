@@ -1,0 +1,12 @@
+{
+  "owner": "operator",
+  "name": "ExampleWarehouse.grid",
+  "description": "The same operator, for a grid: 1.5 m/s, a 0.8 m protective field, unladen and fully laden.",
+  "version": "0.1.0",
+  "robot": "ExampleRobots.TwoLayerAMR",
+  "configuration": {
+    "speedLimit": 1.5,
+    "protectiveField": 0.8,
+    "m": { "DistributionSet": { "elements": [600, 750] } }
+  }
+}

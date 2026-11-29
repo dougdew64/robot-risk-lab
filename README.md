@@ -143,6 +143,17 @@ The open design questions, and the precedent each one draws on, are tracked in
 - The page lets you choose a robot and a scenario, builds its form from the parameters those models
   declare, simulates the study with Rumoca in a Web Worker, and reports the stopping distance and
   whether, and how hard, the robot reaches the person.
+- **Assessment, following IIHS:** scenarios measure, and [`src/assessment.js`](src/assessment.js)
+  rates. Each run is classified as avoided, mitigated or not mitigated. A contact's peak force and
+  pressure are computed with ISO/TS 15066's body-region method and rated Good, Acceptable, Marginal
+  or Poor against versioned rating guidelines. Near misses are recorded separately, as a surrogate.
+  **The body-region values and limits are placeholders:** the project doesn't have the standard's
+  text, and applying its method to mobile robots is an extrapolation.
+- **Study plans:** [`src/sweep.js`](src/sweep.js) runs a study many times. The insurer's, vendor's
+  and operator's files ([`src/plans/`](src/plans/)) each state their own uncertainties, in
+  OpenSCENARIO's distribution vocabulary, and each owner may set only its own parameters. Plans run
+  as a grid or as seeded random samples, in the demo page or with `npm run sweep`, and every run is
+  assessed.
 - [`src/models/EmergencyStop.mo`](src/models/EmergencyStop.mo) is the original single,
   self-contained model, kept as the simplest teaching example.
 
@@ -151,11 +162,14 @@ same WebAssembly package in Node. It checks stopping distance, stopping time, de
 each layer acted, and impact speed and energy against closed-form answers, with robot and scenario
 parameters overridden and faults injected, and runs every robot in the catalog in every scenario.
 It also co-simulates the C controller, and checks it agrees with the all-Modelica version to within
-what its 10 ms sampling explains, and exactly with hand calculations for the sampled system. `npm run test:browser` builds the page,
-serves the production bundle, and drives it in Firefox and Chromium with Playwright: it chooses
-inputs, clicks Simulate, and checks the reported results against the same closed forms.
+what its 10 ms sampling explains, and exactly with hand calculations for the sampled system. It
+checks the assessment's forces and ratings against hand calculations, and a study plan's expansion,
+ownership rules and spot runs. `npm run test:browser` builds the page, serves the production
+bundle, and drives it in Firefox and Chromium with Playwright: it chooses inputs, clicks Simulate,
+checks the reported results and assessment against the same closed forms, and runs a study plan,
+checking its summary matches the one from Node.
 
-There are no real vendor or insurer models yet, and no sweeps.
+There are no real vendor or insurer models yet, and no search for failures.
 
 ## Direction
 
@@ -187,6 +201,7 @@ npm run test:browser                      # the page in Firefox and Chromium
 npm run dev       # the page, at the URL Vite prints
 npm run build     # type-check and production build into dist/
 npm run build:controllers   # recompile C controllers to WebAssembly (needs Clang with wasm32 support)
+npm run sweep -- src/plans/ExampleStudy.grid.json   # run a study plan in Node and print a summary
 ```
 
 The Rumoca WebAssembly module is about 38 MB (12 MB compressed), so the first load takes a moment.
