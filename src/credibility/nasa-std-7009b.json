@@ -1,0 +1,207 @@
+{
+  "source": "NASA-STD-7009B, Standard for Models and Simulations (approved 2024-03-05), Appendices D and E",
+  "url": "https://standards.nasa.gov/sites/default/files/standards/NASA/B/1/NASA-STD-7009B-Final-3-5-2024.pdf",
+  "note": "Level definitions are quoted from NASA-STD-7009B. NASA's rules: each factor is assessed separately, as a discrete step (no partial credit); where a level lists several conditions, all must be met; and factors are largely independent, so combining or comparing factor levels or thresholds is to be avoided. The standard sets no required levels: those using a model's results set thresholds, informed by criticality, and achieved levels are reported against them.",
+  "assessments": {
+    "capability": {
+      "title": "M&S capability assessment",
+      "phase": "development: assessed no later than the model's release",
+      "factors": [
+        {
+          "id": "dataPedigree",
+          "name": "M&S Data Pedigree",
+          "question": "Is the pedigree (and quality) of the data used to develop the M&S adequate or acceptable?",
+          "levels": {
+            "4": "All data are known and fully traceable to the RWS. All data are acceptable in terms of accuracy, precision, and uncertainty.",
+            "3": "All data are known and can be traced to a sufficiently representative referent. All significant data are acceptable in terms of accuracy, precision and uncertainty.",
+            "2": "Most data are known and traceable to formal documentation. Processes to establish significant data are known. Uncertainties in all data are at least estimated.",
+            "1": "Some data are known and traceable to informal documentation. Sources of all significant data are known. Uncertainties in data may not even be estimated.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "verification",
+          "name": "M&S Verification",
+          "question": "Were the M&S implemented correctly, per their requirements/specifications?",
+          "levels": {
+            "4": "The model is correctly implemented as determined by reliable verification practices, which evaluate all components, features, capabilities, and couplings of the end-to-end model. Reliable estimation methods are used to assess model errors. All model errors satisfy program/project specified requirements.",
+            "3": "The model is correctly implemented as determined by rigorous verification practices, which evaluate all components, features, capabilities, and couplings of the end-to-end model. Rigorous methods are used to assess model errors. All important model errors satisfy program/project-specified requirements.",
+            "2": "The model is correctly implemented as determined by documented verification practices, which evaluate all components, features, capabilities, and couplings of the model. Documented methods are used to assess model errors. Most of the important model errors satisfy program/project-specified requirements.",
+            "1": "Verification is informal, with some documentation or evidence of completeness/success.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "validation",
+          "name": "M&S Validation",
+          "question": "Did the M&S results compare favorably to the referent data, and how close is the referent to the RWS?",
+          "levels": {
+            "4": "M&S results compare favorably to measurements on the RWS in its operating environment or to results from a higher-fidelity M&S that satisfies the conditions for Level \"4\". Validation points completely span the domain of operation for the RWS. Favorable comparisons are obtained for all response quantities.",
+            "3": "M&S results compare favorably to measurements on the RWS in a representative environment or to results from a higher-fidelity M&S that satisfies the conditions for Level \"3\". Validation points significantly span the domain of operation for the RWS. Favorable comparisons are obtained for all important response quantities.",
+            "2": "M&S results compare favorably to measurements from a representative system or to results from a higher-fidelity M&S that satisfies the conditions for Level \"2\". Validation points are within the domain of operation for the RWS. Favorable comparisons are obtained for at least some of the important response quantities.",
+            "1": "The model is conceptually validated. The problem statement (intended use) is clearly stated and well-understood; and the conceptual model, requirements, and specifications are correct and sufficiently address the problem.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "developmentReview",
+          "name": "M&S Development Technical Review",
+          "question": "Were technical reviews of the M&S or its development accomplished, of what scope and formality, how recently, and how independent were the reviewers?",
+          "levels": {
+            "4": "Favorable independent peer review and independent factor evaluation. Scope addresses all other capability-related factors.",
+            "3": "Favorable independent peer review. Scope addresses all other capability-related factors.",
+            "2": "Favorable formal internal peer review. Scope addresses Data Pedigree, Verification, and Validation factors, at a minimum.",
+            "1": "Favorable informal internal peer review. Scope addresses Data Pedigree, Verification, and Validation factors, at a minimum.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "developmentManagement",
+          "name": "M&S Development Process/Product Management",
+          "question": "How well managed were the M&S development processes and products?",
+          "levels": {
+            "4": "Measurements, including customer/user feedback, are used to improve both the M&S process and products.",
+            "3": "The formally established process is rigorously controlled and followed. Compliance with the process is formally documented. Measurements of process and product compliance are made and documented. CM of M&S products is rigorously applied.",
+            "2": "Roles and responsibilities are defined in the context of an M&S process that is formally documented and approved. Requirements for M&S products are formally documented and approved. CM of M&S products is established and applied using formal methods.",
+            "1": "Roles and responsibilities are defined in the context of an M&S process that is informally documented. Requirements for M&S products are informally documented. CM of M&S products is established and applied using informal methods.",
+            "0": "Insufficient evidence."
+          }
+        }
+      ]
+    },
+    "results": {
+      "title": "M&S results assessment",
+      "phase": "use: assessed when a model's results are obtained",
+      "factors": [
+        {
+          "id": "useAssessment",
+          "name": "M&S Use Assessment",
+          "question": "How well does the proposed M&S use match the permissible use(s) of the M&S? How similar is the proposed use to previous successful uses?",
+          "levels": {
+            "4": "The proposed use is within the domain of M&S validation. The proposed use is nearly identical to previous M&S uses.",
+            "3": "The proposed use is within the domain of M&S verification. The proposed use differs in minor ways from prior M&S uses.",
+            "2": "The proposed use is within the M&S limits. The proposed use differs in moderate ways from prior M&S uses.",
+            "1": "M&S type, application domain, and purpose match the proposed use. The M&S' inclusions, exclusions, abstractions, and assumptions are acceptable for the proposed use. The M&S is able to produce the desired outputs. The proposed use departs substantially from prior uses of the M&S, or this is the first use of the M&S.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "inputPedigree",
+          "name": "M&S Input Pedigree",
+          "question": "Is the pedigree (and quality) of the data used to set up and run the model adequate or acceptable?",
+          "levels": {
+            "4": "All input data known and fully traceable to the RWS. All data are acceptable in terms of accuracy, precision, and uncertainty.",
+            "3": "All input data are known and can be traced to a sufficiently representative referent. All significant data are acceptable in terms of accuracy, precision, and uncertainty.",
+            "2": "Most input data are known and traceable to formal documentation. Processes to establish significant data are known. Uncertainties in all data are at least estimated.",
+            "1": "Some input data are known and traceable to informal documentation. Sources of all significant input data are known. Uncertainties in input data may not even be estimated.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "uncertainty",
+          "name": "M&S Uncertainty Characterization",
+          "question": "Is the uncertainty in the current M&S results appropriately characterized, and how are its sources propagated to the results?",
+          "levels": {
+            "4": "A statistical analysis (e.g., ANOVA) of the output uncertainty is performed for all output quantities after rigorous and validated propagation of all known sources of uncertainty. Reported results may include statistical moments, confidence intervals, sensitivity analysis, etc.",
+            "3": "Quantitative estimates of uncertainties are reported for most output quantities after a propagation of all known sources of uncertainty.",
+            "2": "Most sources of uncertainty are identified, expressed quantitatively, and correctly classified based on SME opinions and/or by deduction from experimental data. Propagation of the uncertainty to output quantities are addressed by reduced order (e.g., monotonic or boundary analysis) and/or reduced dimension propagation.",
+            "1": "Sources of input uncertainty are identified with qualitative estimates of the uncertainty. Their impact on output uncertainties and uncertainty propagation are not addressed.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "robustness",
+          "name": "M&S Results Robustness",
+          "question": "How thoroughly are the sensitivities of the current M&S results known?",
+          "levels": {
+            "4": "Sensitivity of the M&S results for the RWS is quantitatively known for most of the variables and parameters, including most, if not all, of the most sensitive variables and parameters. Sensitivities of many combinations of these variables and parameters are also quantified.",
+            "3": "Sensitivity of the M&S results for the RWS is quantitatively known for many variables and parameters, including many of the most sensitive variables and parameters. Sensitivities of some combinations of these variables and parameters are also quantified.",
+            "2": "Sensitivity of the M&S results for the RWS is quantitatively known for a few variables and parameters. Only a few (or none) of the most sensitive variables and parameters are identified. Sensitivities of combinations of variables and parameters are not known.",
+            "1": "Sensitivity of M&S results for the RWS is estimated by analogy with the quantified sensitivity of similar problems of interest.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "useReview",
+          "name": "M&S Use/Analysis Technical Review",
+          "question": "Were technical reviews of the M&S use or results accomplished, of what scope and formality, how recently, and how independent were the reviewers?",
+          "levels": {
+            "4": "Favorable independent peer review and independent factor evaluation. Scope addresses all other capability-related factors.",
+            "3": "Favorable independent peer review. Scope addresses all other results-related factors.",
+            "2": "Favorable formal internal peer review. Scope addresses Input Pedigree, Uncertainty Characterization, and Results Robustness factors, at a minimum.",
+            "1": "Favorable informal internal peer review. Scope addresses Input Pedigree, Uncertainty Characterization, and Results Robustness factors, at a minimum.",
+            "0": "Insufficient evidence."
+          }
+        },
+        {
+          "id": "useManagement",
+          "name": "M&S Use Process/Product Management",
+          "question": "How well managed were the M&S use processes and products?",
+          "levels": {
+            "4": "Measurements, including customer/user feedback, are used to improve both the M&S process and products.",
+            "3": "The formally established process is rigorously controlled and followed. Compliance with the process is formally documented. Measurements of process and product compliance are made and documented. CM of M&S products is rigorously applied.",
+            "2": "Roles and responsibilities are defined in the context of an M&S process that is formally documented and approved. Requirements for M&S products are formally documented and approved. CM of M&S products is established and applied using formal methods.",
+            "1": "Roles and responsibilities are defined in the context of an M&S process that is informally documented. Requirements for M&S products are informally documented. CM of M&S products is established and applied using informal methods.",
+            "0": "Insufficient evidence."
+          }
+        }
+      ]
+    }
+  },
+  "criticality": {
+    "comment": "NASA-STD-7009B Appendix D: criticality from the decision's consequence and the model's influence on it, as a matrix of green (G), yellow (Y) and red (R). Red: clear candidates for following the standard completely; yellow: at management's discretion; green: no critical driving force. The standard lets users adjust the matrix to their situation.",
+    "decisionConsequence": {
+      "comment": "The Personnel row of Table 3; other rows cover hardware, equipment, facilities, operations, capabilities, schedule, cost and mission success.",
+      "I": "Negligible: inconsequential.",
+      "II": "Minor: minor detriment (first aid).",
+      "III": "Moderate: minor injury or occupational illness.",
+      "IV": "Significant: severe injury or occupational illness.",
+      "V": "Catastrophic: permanent disability or death."
+    },
+    "modelInfluence": {
+      "5": "Controlling: the only decision support information is the M&S.",
+      "4": "Significant: decision support information is primarily from the M&S but has support from another credible model or empirical similar system information.",
+      "3": "Moderate: the decision support information is balanced between the M&S and some observational information from the real system, empirical information from a similar system, or information from a similar credible M&S.",
+      "2": "Minor: the decision support information consists of observations in the real system, empirical information from a similar system, or information from a similar credible M&S, with limited support by the current M&S information.",
+      "1": "Negligible: the decision support information is primarily from observations of the real system supported by information from a similar system or information from a similar credible M&S, with minimal support provided by the current M&S information."
+    },
+    "matrix": {
+      "comment": "matrix[influence][consequence]",
+      "5": {
+        "I": "G",
+        "II": "Y",
+        "III": "R",
+        "IV": "R",
+        "V": "R"
+      },
+      "4": {
+        "I": "G",
+        "II": "Y",
+        "III": "Y",
+        "IV": "R",
+        "V": "R"
+      },
+      "3": {
+        "I": "G",
+        "II": "Y",
+        "III": "Y",
+        "IV": "Y",
+        "V": "R"
+      },
+      "2": {
+        "I": "G",
+        "II": "G",
+        "III": "G",
+        "IV": "Y",
+        "V": "Y"
+      },
+      "1": {
+        "I": "G",
+        "II": "G",
+        "III": "G",
+        "IV": "G",
+        "V": "Y"
+      }
+    }
+  }
+}

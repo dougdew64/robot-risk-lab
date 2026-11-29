@@ -235,8 +235,10 @@ sample typical ones, because autonomy tends to fail in rare situations.
 
 A vendor's model of its own robot may be optimistic.
 
-**Status: decided, not yet implemented.** The decisions below were made on 2026-11-29. They build
-on what exists (models, assessment, study plans) without changing it, so implementing them can wait.
+**Status: being implemented, in four stages.** Stage 1 is done: NASA-STD-7009B has been read, and
+its definitions are recorded in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json).
+[`credibility.md`](credibility.md) explains them and how they map onto this project. Stages 2 to 4
+(the dossier; context-of-use thresholds and disclosure; spot checks) are to come.
 
 **Today.** Nothing beyond the project's own tests, which check that the simulation is computed
 correctly, not that a model matches a real robot.
@@ -246,9 +248,13 @@ correctly, not that a model matches a real robot.
   is *risk-informed*: the evidence a model needs depends on how much the model influences a decision
   and the consequence of a wrong decision, for a stated question and *context of use*. It covers
   physics models, not AI statistical models.
-- **NASA-STD-7009B** (2024) has a *Credibility Assessment Scale* with eight factors: verification,
-  validation, input pedigree, results uncertainty, results robustness, use history, management of
-  the model, and the people involved. Its purpose is to convey credibility to decision-makers.
+- **NASA-STD-7009B** (2024) assesses credibility in two separate assessments: the model's
+  *capability* (five factors, done by its release) and the *results* of a particular use (six
+  factors). Each factor has levels 0 to 4 with written definitions, and factors are not to be
+  combined. The standard sets no required levels; users set thresholds, guided by *criticality*
+  (the consequence of a wrong decision combined with the model's influence on it). Its earlier
+  versions had a single eight-factor scale, which the research summary first described; reading
+  version B itself corrected that.
 - **Euro NCAP's virtual testing** accepts manufacturers' own simulation results. Manufacturers
   qualify their models against physical tests and submit a dossier; Euro NCAP picks scenarios at
   random for physical verification and compares them using defined metrics; a failed comparison
@@ -266,12 +272,15 @@ correctly, not that a model matches a real robot.
    supplies a file beside its specifications, recording which software version the model represents,
    the evidence that it matches the real robot (physical tests compared with predictions), and its
    assumptions, known limitations and operational design domain.
-2. **Credibility rated on NASA-STD-7009B's eight factors**, each with a level and the evidence behind
-   it. The project will read NASA-STD-7009B (freely available from NASA) and adopt its level
-   definitions as written, adapting only what is specific to NASA.
-3. **Required credibility depends on use** (ASME V&V 40). A study plan states its context of use, such
-   as screening or pricing; higher-stakes uses require higher levels, and a study's summary flags any
-   shortfall.
+2. **Credibility assessed with NASA-STD-7009B's two assessments**, each factor with a level and the
+   evidence behind it, using the standard's level definitions as written. The robot vendor's
+   dossier carries the *capability* assessment (five factors); each study's results carry a
+   *results* assessment (six factors), done by whoever runs the study. Factors are never combined
+   into a single score.
+3. **Required credibility depends on use** (ASME V&V 40; NASA-STD-7009B's criticality). A study plan
+   states its context of use, such as screening or pricing. Each context has a criticality (decision
+   consequence and model influence) and thresholds for each factor, set in a file the insurer owns;
+   a study's summary reports achieved levels against them and flags any gap.
 4. **Random spot checks** (Euro NCAP). From a plan, the tool picks runs reproducibly for physical
    testing, compares the physical results with the predictions using a stated metric and tolerance,
    and records the outcome in the dossier. A failure means the vendor must revise the model. Until real
