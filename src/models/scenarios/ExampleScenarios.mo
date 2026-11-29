@@ -8,6 +8,8 @@ package ExampleScenarios "Example scenario models"
     parameter Real personDistance(unit = "m", min = 0) = 1.0
       "Distance from the robot to the person at the start";
     parameter Real robotSpeed(unit = "m/s", min = 0) = 2.0 "Robot's speed at the start";
+    parameter Boolean endWhenRobotStops = true
+      "End the run as soon as the robot has stopped (a co-simulation turns this off and ends the run itself)";
     RobotModel robot(final v0 = robotSpeed);
     Real gap(unit = "m") "Distance from the robot to the person";
     // The outcomes this scenario measures.
@@ -23,7 +25,7 @@ package ExampleScenarios "Example scenario models"
       impactEnergy = 0.5 * robot.m * robot.v ^ 2;
     end when;
     // The test is over once the robot has stopped.
-    when robot.v <= 0 then
+    when endWhenRobotStops and robot.v <= 0 then
       terminate("the robot has stopped");
     end when;
   end PersonAhead;
@@ -38,6 +40,8 @@ package ExampleScenarios "Example scenario models"
     parameter Real stepOutTime(unit = "s", min = 0) = 1.0 "When the person steps out";
     parameter Real stepOutGap(unit = "m", min = 0) = 1.5
       "How far ahead of the robot the person steps out";
+    parameter Boolean endWhenRobotStops = true
+      "End the run as soon as the robot has stopped (a co-simulation turns this off and ends the run itself)";
     final parameter Real personAt(unit = "m") = robotSpeed * stepOutTime + stepOutGap
       "Where the person stands, along the robot's path";
     RobotModel robot(final v0 = robotSpeed);
@@ -53,7 +57,7 @@ package ExampleScenarios "Example scenario models"
       impactSpeed = robot.v;
       impactEnergy = 0.5 * robot.m * robot.v ^ 2;
     end when;
-    when robot.v <= 0 then
+    when endWhenRobotStops and robot.v <= 0 then
       terminate("the robot has stopped");
     end when;
   end PersonStepsOut;

@@ -16,7 +16,7 @@ import { readFileSync, readdirSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
 import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
-import { CATALOG, composeStudy, parseParameters } from "../src/study.js";
+import { CATALOG, RUN_CONTROL_PARAMETERS, composeStudy, parseParameters } from "../src/study.js";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
@@ -92,8 +92,11 @@ test("the study's parameters are read from the models, and the scenario's settin
   const params = parseParameters(rumoca.model_parameter_metadata(source, model));
   const names = params.map((p) => p.name).sort();
   assert.deepEqual(names, [
-    "personDistance", "robot.a_brake", "robot.m", "robot.sensorRange", "robot.t_react", "robotSpeed",
+    "endWhenRobotStops", "personDistance", "robot.a_brake", "robot.m", "robot.sensorRange", "robot.t_react", "robotSpeed",
   ]);
+  // endWhenRobotStops controls the run rather than describing the situation,
+  // so the page doesn't offer it.
+  assert.deepEqual(RUN_CONTROL_PARAMETERS, ["endWhenRobotStops"]);
   const brake = params.find((p) => p.name === "robot.a_brake");
   assert.equal(brake?.unit, "m/s2");
   assert.equal(brake?.defaultValue, 2);
@@ -102,8 +105,9 @@ test("the study's parameters are read from the models, and the scenario's settin
 });
 
 test("every robot in the catalog runs in every scenario in the catalog", () => {
+  // Robots driven by a controller run as co-simulations: see cosim.test.mjs.
   for (const scenario of CATALOG.scenarios) {
-    for (const robot of CATALOG.robots) {
+    for (const robot of CATALOG.robots.filter((r) => !r.controller)) {
       const { source, model } = composeStudy(library, { scenario: scenario.model, robot: robot.model });
       const run = parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", "{}"));
       assert.ok(run.time.length > 1, `${robot.model} in ${scenario.model}`);

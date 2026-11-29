@@ -96,7 +96,7 @@ the example.</p>
         <li><a href="#ts">TypeScript</a></li>
         <li><a href="#react">React</a></li>
         <li><a href="#workers">Web Workers</a></li>
-        <li><a href="#wasm">WebAssembly and Rumoca</a></li>
+        <li><a href="#wasm">WebAssembly and Rumoca</a>, including <a href="#controller">a controller in C</a></li>
         <li><a href="#modelica">Modelica</a>, including <a href="#split">robots and scenarios</a> and <a href="#two-layer">an autonomous robot</a></li>
         <li><a href="#node">Node.js and npm</a></li>
         <li><a href="#vite">Vite</a></li>
@@ -233,10 +233,13 @@ models and sweep logic are added.</p>
   <tr><td><code>src/App.tsx</code></td><td>TypeScript + JSX</td><td>The form, the Simulate button and the results: everything you see.</td></tr>
   <tr><td><code>src/rumoca.worker.ts</code></td><td>TypeScript</td><td>Runs the simulator in the background so the page never freezes.</td></tr>
   <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Combines a robot and a scenario into a study; lists the robots and scenarios on offer. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/cosim.js</code></td><td>JavaScript</td><td>Runs a robot whose controller is compiled to WebAssembly: steps the robot's body in Rumoca and calls the controller every sample period. Shared by the page's worker and the tests.</td></tr>
+  <tr><td><code>src/controllers/</code></td><td>C, JSON, WebAssembly</td><td>Robot controllers: each a compiled <code>controller.wasm</code> and a <code>controller.json</code> manifest. Today: <code>ExampleTwoLayer</code>, with its C source.</td></tr>
   <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output: the whole run, where the robot stopped, a variable's final value. Shared by the page and the tests.</td></tr>
   <tr><td colspan="3"><strong>The tests</strong></td></tr>
   <tr><td><code>tests/smoke.test.mjs</code></td><td>JavaScript</td><td>Runs EmergencyStop in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
   <tr><td><code>tests/study.test.mjs</code></td><td>JavaScript</td><td>Runs studies in Node.js and checks them against exact formulas; runs every robot in every scenario.</td></tr>
+  <tr><td><code>tests/cosim.test.mjs</code></td><td>JavaScript</td><td>Runs the C controller with the robot's body, and checks it against the all-Modelica version and hand calculations.</td></tr>
   <tr><td><code>tests/browser/page.spec.ts</code></td><td>TypeScript</td><td>Opens the real page in Firefox and Chromium, clicks Simulate and checks the text it shows.</td></tr>
   <tr><td colspan="3"><strong>Documentation</strong></td></tr>
   <tr><td><code>README.md</code></td><td>Markdown</td><td>The repository's front page on GitHub.</td></tr>
@@ -651,13 +654,15 @@ people exchanging letters:</p>
 
 <p>The message shapes are declared once, as TypeScript types in the worker file, and imported by the
 page. That way both sides agree on what each message looks like. Each kind of message is told apart by
-its <code>kind</code> field. The page sends two kinds of request; the worker sends four kinds of
+its <code>kind</code> field. The page sends three kinds of request; the worker sends four kinds of
 message:</p>
 <p class="file">src/rumoca.worker.ts (abridged)</p>
 <pre><code>export type WorkerRequest =
   | { kind: "describe"; id: number; source: string; model: string }      <span class="c">// what are the parameters?</span>
   | { kind: "simulate"; id: number; source: string; model: string;
       tEnd: number; dt: number; overrides: Record&lt;string, number&gt; };   <span class="c">// run it</span>
+  | { kind: "cosimulate"; id: number; source: string; model: string;
+      controller: string; tEnd: number; overrides: Record&lt;string, number&gt; };  <span class="c">// run it with a C controller</span>
 
 export type Outcome = { ok: true; raw: string } | { ok: false; error: string };
 
@@ -665,7 +670,7 @@ export type WorkerMessage =
   | { kind: "ready" }                                         <span class="c">// the simulator has loaded</span>
   | { kind: "load-failed"; error: string }                    <span class="c">// it couldn't load</span>
   | { kind: "described"; id: number; outcome: Outcome }       <span class="c">// the answer to describe</span>
-  | { kind: "simulated"; id: number; outcome: Outcome };      <span class="c">// the answer to simulate</span></code></pre>
+  | { kind: "simulated"; id: number; outcome: Outcome };      <span class="c">// the answer to simulate or cosimulate</span></code></pre>
 <p>Every request carries an <code>id</code>, and its reply carries the same id. Messages are
 answered in the order they're sent, but the page may have moved on by the time a reply arrives (you
 may have picked another robot). The page remembers the id of its latest request and ignores replies
@@ -706,10 +711,9 @@ these two.</p>
 <p><strong>WebAssembly isn't only for browsers.</strong> Node.js runs it too. This project already
 relies on that: the Node tests load the very same Rumoca <code>.wasm</code> file the page uses. That
 matters for the project's plans. Real robot controllers are written in C or C++, often generated
-from Simulink, and the plan is to compile them to WebAssembly as well. Then a robot's real
-controller can run on a web page next to Rumoca, and the same files can run unchanged in Node for
-large studies. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/real-controllers.md"><code>docs/real-controllers.md</code></a> describes that
-architecture.</p>
+from Simulink, and they can be compiled to WebAssembly too. Then a robot's real controller can run
+on a web page next to Rumoca, and the same files can run unchanged in Node for large studies. The
+project already does this with an example controller (<a href="#controller">next section</a>).</p>
 
 <p>What <code>simulate_model</code> returns is a JSON string. The comment at the top of
 <code>simulation.js</code> describes its shape:</p>
@@ -717,6 +721,60 @@ architecture.</p>
 <p>That's a list of variable names, and a table of numbers whose first column is time and whose next
 columns follow the names in order. <code>parseSimulation</code> turns that into
 <code>{ time, series: { x, v, E } }</code>, which is easier to work with.</p>
+
+<h3 id="controller">A robot controller in C, compiled to WebAssembly</h3>
+
+<p>Real robots run controller software written in C or C++. To simulate such a robot, its body (the
+<em>plant</em>) is simulated in Modelica while its real controller code runs alongside, every few
+milliseconds. This is called <em>software-in-the-loop</em> simulation.</p>
+
+<p>The project's example controller is the two-layer robot's logic (<a href="#two-layer">section
+5.7</a>) rewritten in C. Each call to <code>step</code> receives the time and the robot's sensor
+readings, and returns the acceleration to command:</p>
+<p class="file">src/controllers/ExampleTwoLayer/controller.c (abridged)</p>
+<pre><code>#define EXPORT(name) __attribute__((export_name(name)))
+
+EXPORT("step") double step(double t, double distance, double speed) {
+  if (t_safetyTrip == NEVER &amp;&amp; distance &lt;= protectiveField) t_safetyTrip = t;
+  ...
+  if (t &gt;= t_safetyTrip + t_react - TIME_TOLERANCE) return -a_brake;   <span class="c">// safety layer</span>
+  if (t &gt;= t_navBrake - TIME_TOLERANCE) { ... return -a; }            <span class="c">// navigation</span>
+  return 0;                                                           <span class="c">// hold speed</span>
+}</code></pre>
+<p><code>EXPORT("step")</code> marks a function that JavaScript may call. Clang, the C compiler,
+can produce WebAssembly directly. <code>npm run build:controllers</code> runs:</p>
+<pre><code>clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -o controller.wasm controller.c</code></pre>
+<p><code>--target=wasm32</code> asks for WebAssembly instead of the machine's own instructions;
+<code>-nostdlib</code> leaves out C's standard library, which this controller doesn't need. The
+result is a 989-byte <code>controller.wasm</code>, committed to the repository as a robot vendor
+would deliver it. Beside it, <code>controller.json</code> is a <em>manifest</em> describing the
+controller's inputs, outputs, parameters and sample period, so other code can drive it without
+reading the C. FMI's <code>modelDescription.xml</code> plays the same role for an FMU.</p>
+
+<p>JavaScript loads the module and calls its exports like ordinary functions:</p>
+<pre><code>const { instance } = await WebAssembly.instantiate(bytes);
+const acceleration = instance.exports.step(t, distance, speed);</code></pre>
+
+<p><strong>The co-simulation loop.</strong> <code>src/cosim.js</code> couples the controller to the
+robot's body, <code>ExampleRobots.ControlledAMR</code>, a Modelica model whose acceleration is an
+<code>input</code>. It runs the body with Rumoca's <code>WasmSimulationSession</code>, which can be
+advanced a step at a time:</p>
+<p class="file">src/cosim.js (abridged)</p>
+<pre><code>for (let k = 0; ; k++) {
+  record();                                                    <span class="c">// save every variable's value</span>
+  if ((k &gt; 0 &amp;&amp; session.get("robot.v") &lt;= 0) || t &gt;= tEnd) break;
+  const inputs = manifest.inputs.map((i) =&gt; session.get(i.from));   <span class="c">// read the sensors</span>
+  const command = controller.step(t, ...inputs);              <span class="c">// the controller decides</span>
+  session.set_input(output.to, command);                      <span class="c">// apply its command</span>
+  session.step(manifest.period);                              <span class="c">// advance the body 10 ms</span>
+}</code></pre>
+<p>Choose the robot "controller in C (WebAssembly)" in the demo to run this in your browser: the
+worker answers a <code>cosimulate</code> request with this loop. The tests check it against the same
+logic written in Modelica. The two agree, except that a controller acting only every 10 ms notices
+and reacts slightly later. In one case that adds about 2% to the speed at which the robot reaches a
+person, so a controller's timing is part of the physics.
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/real-controllers.md"><code>docs/real-controllers.md</code></a> has the results, and what building this
+revealed about Rumoca.</p>
 
 <!-- ------------------------------------------------------------ -->
 <h3 id="modelica">5.7 Modelica</h3>
@@ -1045,7 +1103,7 @@ build: {
 
 <table>
   <tr><th></th><th>Node test</th><th>Browser test</th></tr>
-  <tr><td>Files</td><td><code>tests/smoke.test.mjs</code> (EmergencyStop),<br><code>tests/study.test.mjs</code> (studies)</td><td><code>tests/browser/page.spec.ts</code></td></tr>
+  <tr><td>Files</td><td><code>tests/smoke.test.mjs</code> (EmergencyStop),<br><code>tests/study.test.mjs</code> (studies),<br><code>tests/cosim.test.mjs</code> (the C controller)</td><td><code>tests/browser/page.spec.ts</code></td></tr>
   <tr><td>Run with</td><td><code>npm test</code></td><td><code>npm run test:browser</code></td></tr>
   <tr><td>Question</td><td>Does the model, simulated by Rumoca, give the right physics?</td><td>Does the page, in a real browser, show the right answer?</td></tr>
   <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, <code>study.js</code>, the <code>.mo</code> files</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
@@ -1425,6 +1483,8 @@ after a push.</p>
   <dt>JSON</dt><dd>A text format for data: <code>{"m": 1400}</code>.</dd>
   <dt>JSX</dt><dd>HTML-like syntax inside JavaScript, used by React.</dd>
   <dt>Main thread</dt><dd>The single thread that draws a page and runs its JavaScript.</dd>
+  <dt>Manifest</dt><dd>A file describing a component so other code can use it without reading it:
+  here, <code>controller.json</code> lists a controller's inputs, outputs and parameters.</dd>
   <dt>Markdown</dt><dd>A plain-text format for documents, used by <code>README.md</code>.
   <code>**bold**</code>, <code>[link](url)</code>.</dd>
   <dt>Module</dt><dd>A JavaScript file with its own scope that shares values via

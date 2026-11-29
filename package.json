@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "build:controllers": "sh src/controllers/ExampleTwoLayer/build.sh"
   },
   "dependencies": {
     "@cognipilot/rumoca": "0.10.4",

@@ -1,0 +1,150 @@
+// Co-simulation: the two-layer controller written in C, compiled to
+// WebAssembly (src/controllers/ExampleTwoLayer), drives a Modelica plant
+// (ExampleRobots.ControlledAMR) run by Rumoca's steppable session.
+//
+// The same two layers are also written entirely in Modelica
+// (ExampleRobots.TwoLayerAMR), with closed-form answers in study.test.mjs.
+// The C controller acts only every T = 10 ms, so it notices events up to one
+// period late and acts on them up to one period late. These tests check the
+// two versions agree to within what that sampling explains, and check one
+// case exactly against a hand calculation for the sampled system.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+
+import * as rumoca from "@cognipilot/rumoca";
+import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
+import { CATALOG, composeStudy } from "../src/study.js";
+import { CONTROLLER_PREFIX, controllerInputs, runCoSimulation } from "../src/cosim.js";
+
+const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
+rumoca.initSync({ module: readFileSync(wasm) });
+
+const models = new URL("../src/models/", import.meta.url);
+const library = [
+  readFileSync(new URL("RiskLab.mo", models), "utf8"),
+  ...["robots/", "scenarios/"].flatMap((dir) =>
+    readdirSync(new URL(dir, models))
+      .filter((f) => f.endsWith(".mo"))
+      .map((f) => readFileSync(new URL(dir + f, models), "utf8")),
+  ),
+];
+
+const controllerDir = new URL("../src/controllers/ExampleTwoLayer/", import.meta.url);
+const manifest = JSON.parse(readFileSync(new URL("controller.json", controllerDir), "utf8"));
+const { instance } = await WebAssembly.instantiate(readFileSync(new URL("controller.wasm", controllerDir)));
+const controller = /** @type {any} */ (instance.exports);
+const T = manifest.period;
+
+/** Runs the C controller with the plant in `scenario`. Overrides use the all-Modelica robot's names. */
+function cosim(scenario, overrides = {}) {
+  const { source, model } = composeStudy(
+    library,
+    { scenario, robot: manifest.plant },
+    { inputs: controllerInputs(manifest) },
+  );
+  // The all-Modelica robot's "robot.x" parameters are the controller's "robot.controller.x".
+  const renamed = Object.fromEntries(
+    Object.entries(overrides).map(([k, v]) =>
+      k.startsWith("robot.") && k !== "robot.m" ? [CONTROLLER_PREFIX + k.slice(6), v] : [k, v],
+    ),
+  );
+  return runCoSimulation({ rumoca, source, model, manifest, controller, overrides: renamed, tEnd: 60 });
+}
+
+/** Runs the all-Modelica two-layer robot in `scenario`. */
+function modelica(scenario, overrides = {}) {
+  const { source, model } = composeStudy(library, { scenario, robot: "ExampleRobots.TwoLayerAMR" });
+  return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
+}
+
+function close(actual, expected, tolerance, what) {
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: ${actual}, expected ${expected} ± ${tolerance}`);
+}
+
+const NEVER = 1e9;
+const CASES = [
+  ["person standing 6 m ahead", "ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 1.5 }],
+  ["… with a navigation fault", "ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 1.5, "robot.navFault": 1 }],
+  ["… at 2 m/s", "ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 2, "robot.navFault": 1 }],
+  ["person steps out", "ExampleScenarios.PersonStepsOut", {}],
+  ["… with a navigation fault", "ExampleScenarios.PersonStepsOut", { "robot.navFault": 1 }],
+];
+
+for (const [label, scenario, overrides] of CASES) {
+  test(`C controller agrees with the all-Modelica robot, within sampling: ${label}`, () => {
+    const a = modelica(scenario, overrides);
+    const b = cosim(scenario, overrides);
+    const v0 = overrides.robotSpeed ?? 1.5;
+    // Up to one period late to notice, and one more to act: at most 2T at speed v0.
+    close(stoppingFacts(b, "robot.").stoppingDistance, stoppingFacts(a, "robot.").stoppingDistance, 2 * v0 * T + 1e-3, "stopping distance");
+    close(stoppingFacts(b, "robot.").stoppingTime, stoppingFacts(a, "robot.").stoppingTime, 2 * T + 1e-3, "stopping time");
+    for (const event of ["robot.t_navBrake", "robot.t_safetyTrip"]) {
+      const ta = finalValue(a, event);
+      const tb = finalValue(b, event);
+      if (ta === NEVER) assert.equal(tb, NEVER, `${event} never happens`);
+      else close(tb, ta, T + 1e-6, event);
+    }
+    assert.equal(finalValue(b, "impactSpeed") > 0, finalValue(a, "impactSpeed") > 0, "both reach the person, or neither");
+  });
+}
+
+test("the sampled system matches a hand calculation exactly", () => {
+  // Navigation fault, person 6 m ahead, 1.5 m/s, sampled every 10 ms.
+  // The gap 6 - 1.5t first reaches 0.8 m at t = 3.4667 s, so the first sample
+  // to see it is t = 3.47 s. Braking starts at the first sample at least
+  // t_react = 0.1 s later, t = 3.57 s, at x = 1.5 * 3.57 = 5.355 m. It then
+  // stops after 1.5^2 / (2 * 2) = 0.5625 m, at x = 5.9175 m, t = 4.32 s.
+  const run = cosim("ExampleScenarios.PersonAhead", { personDistance: 6, robotSpeed: 1.5, "robot.navFault": 1 });
+  close(finalValue(run, "robot.t_safetyTrip"), 3.47, 1e-6, "safety trip");
+  close(stoppingFacts(run, "robot.").stoppingDistance, 5.9175, 1e-6, "stopping distance");
+  close(stoppingFacts(run, "robot.").stoppingTime, 4.32, 1e-6, "stopping time");
+});
+
+test("sampling makes a real difference to harm: the C controller reaches the person faster", () => {
+  // Navigation fault, person 6.005 m ahead, 2 m/s.
+  // Continuous: the gap reaches 0.8 m at t = 2.6025 s; braking starts 0.1 s
+  // later at x = 5.405 m, 0.6 m from the person: v^2 = 4 - 4 * 0.6 = 1.6.
+  // Sampled every 10 ms: the first sample to see the gap within 0.8 m is
+  // t = 2.61 s; braking starts at t = 2.71 s, x = 5.42 m, 0.585 m from the
+  // person: v^2 = 4 - 4 * 0.585 = 1.66. Noticing and acting at sample times
+  // adds about 2% to the impact speed. Timing is part of the physics.
+  const overrides = { personDistance: 6.005, robotSpeed: 2, "robot.navFault": 1 };
+  close(finalValue(modelica("ExampleScenarios.PersonAhead", overrides), "impactSpeed"), Math.sqrt(1.6), 1e-3, "continuous");
+  close(finalValue(cosim("ExampleScenarios.PersonAhead", overrides), "impactSpeed"), Math.sqrt(1.66), 1e-3, "sampled");
+});
+
+test("the controller's WebAssembly exports what its manifest promises", () => {
+  for (const name of ["reset", "set_parameter", "step", ...manifest.events.map((e) => e.name)]) {
+    assert.equal(typeof controller[name], "function", `exports ${name}`);
+  }
+  for (const p of manifest.parameters) assert.equal(controller.set_parameter(p.id, p.default), 0, p.name);
+  assert.equal(controller.set_parameter(99, 0), -1, "rejects an unknown parameter");
+});
+
+test("every catalog robot with a controller names that controller's plant", () => {
+  const robots = CATALOG.robots.filter((r) => r.controller);
+  assert.ok(robots.length > 0);
+  for (const r of robots) {
+    assert.equal(r.controller, manifest.name);
+    assert.equal(r.model, manifest.plant);
+  }
+});
+
+test("a controller's study can list its parameters, with the controller's command held at zero", () => {
+  const { source, model } = composeStudy(
+    library,
+    { scenario: "ExampleScenarios.PersonStepsOut", robot: manifest.plant },
+    { inputs: controllerInputs(manifest), holdInputsAtZero: true },
+  );
+  const names = JSON.parse(rumoca.model_parameter_metadata(source, model)).map((p) => p.name);
+  assert.ok(names.includes("robot.m") && names.includes("stepOutGap"), names.join(", "));
+});
+
+test("a controller's robot runs in every scenario in the catalog", () => {
+  for (const s of CATALOG.scenarios) {
+    const run = cosim(s.model);
+    assert.ok(stoppingFacts(run, "robot.").stoppingTime > 0, s.model);
+  }
+});

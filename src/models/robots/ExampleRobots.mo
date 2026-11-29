@@ -69,4 +69,17 @@ package ExampleRobots "Example robot models"
              elseif time >= t_navBrake then -min(max(a_req, a_nav), a_navMax)
              else 0;
   end TwoLayerAMR;
+
+  model ControlledAMR
+    "The body of a mobile robot (the plant), driven by a controller outside Modelica"
+    // Only the physics is here. Its acceleration comes from a controller
+    // written in C and compiled to WebAssembly (src/controllers/), coupled to
+    // this model by a co-simulation (src/cosim.js). See docs/real-controllers.md.
+    extends RiskLab.Interfaces.MobileRobot(m = 600);
+    input Real a_cmd(unit = "m/s2") "Acceleration commanded by the controller";
+  equation
+    der(x) = v;
+    // The robot can brake to a stop, but braking never drives it backwards.
+    der(v) = if v <= 0 and a_cmd <= 0 then 0 else a_cmd;
+  end ControlledAMR;
 end ExampleRobots;

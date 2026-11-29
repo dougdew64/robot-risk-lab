@@ -41,7 +41,9 @@ autonomy example shows.
 Real robots run real controller software, in C or C++, often generated from Simulink. The project
 will simulate those controllers **compiled to WebAssembly**, coupled to a Modelica model of the
 robot's body, so a robot's real behaviour can be explored in the browser and studied at scale in
-Node.js. [`docs/real-controllers.md`](docs/real-controllers.md) describes that architecture.
+Node.js. [`docs/real-controllers.md`](docs/real-controllers.md) describes that architecture, and a
+working prototype: a controller written in C runs in the demo page every 10 ms, alongside Rumoca
+simulating the robot's body.
 
 ## What it is being built to do
 
@@ -124,6 +126,10 @@ The open design questions, and the precedent each one draws on, are tracked in
   - `TwoLayerAMR` has **navigation** that plans a gentle stop short of obstacles, and a separate
     **safety layer** whose protective field forces a stop. A navigation perception fault can be
     injected, to see what the safety layer does on its own.
+  - `ControlledAMR` is only the robot's body. Its decisions come from the same two layers written
+    in C, compiled to WebAssembly
+    ([`src/controllers/ExampleTwoLayer/`](src/controllers/ExampleTwoLayer/)), and run as a
+    co-simulation by [`src/cosim.js`](src/cosim.js).
 - [`src/models/scenarios/ExampleScenarios.mo`](src/models/scenarios/ExampleScenarios.mo) — example
   scenarios, standing in for an insurer's tests:
   - `PersonAhead`: a person stands in the robot's path.
@@ -143,7 +149,9 @@ The open design questions, and the precedent each one draws on, are tracked in
 **What is verified, and how.** `npm test` runs EmergencyStop and the example studies through the
 same WebAssembly package in Node. It checks stopping distance, stopping time, detection time, when
 each layer acted, and impact speed and energy against closed-form answers, with robot and scenario
-parameters overridden and faults injected, and runs every robot in the catalog in every scenario. `npm run test:browser` builds the page,
+parameters overridden and faults injected, and runs every robot in the catalog in every scenario.
+It also co-simulates the C controller, and checks it agrees with the all-Modelica version to within
+what its 10 ms sampling explains, and exactly with hand calculations for the sampled system. `npm run test:browser` builds the page,
 serves the production bundle, and drives it in Firefox and Chromium with Playwright: it chooses
 inputs, clicks Simulate, and checks the reported results against the same closed forms.
 
@@ -178,6 +186,7 @@ npx playwright install firefox chromium   # once, before the first browser test
 npm run test:browser                      # the page in Firefox and Chromium
 npm run dev       # the page, at the URL Vite prints
 npm run build     # type-check and production build into dist/
+npm run build:controllers   # recompile C controllers to WebAssembly (needs Clang with wasm32 support)
 ```
 
 The Rumoca WebAssembly module is about 38 MB (12 MB compressed), so the first load takes a moment.

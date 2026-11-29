@@ -113,3 +113,27 @@ test("a navigation fault, injected with a checkbox: only the safety layer acts",
   );
   await expect(page.getByText("Navigation began braking")).toHaveCount(0);
 });
+
+test("a robot whose controller is C compiled to WebAssembly runs in the browser", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Scenario" }).selectOption("ExampleScenarios.PersonStepsOut");
+  await page.getByRole("combobox", { name: "Robot" }).selectOption("ExampleRobots.ControlledAMR");
+  await expect(page.getByText("controller written in C and compiled to WebAssembly")).toBeVisible();
+  // The controller's parameters come from its manifest, alongside the plant's from Rumoca.
+  await expect(page.getByLabel("Robot plus payload mass (kg)")).toHaveValue("600");
+  await expect(page.getByLabel("Safety: protective field length (m)")).toHaveValue("0.8");
+  // Run-control parameters aren't offered.
+  await expect(page.getByText("End the run as soon as the robot has stopped")).toHaveCount(0);
+
+  await page.getByLabel("Navigation: inject a perception fault").check();
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  // Sampled every 10 ms (tests/cosim.test.mjs): the person steps out 1.5 m
+  // ahead at t = 1 s; the first sample with the gap within 0.8 m is 1.47 s;
+  // braking from 1.57 s, 0.855 m after the step-out, then 0.5625 m more:
+  // 1.5 - 1.4175 = 0.0825 m short.
+  await expect(page.getByText("protective field was violated")).toContainText("at 1.47 s");
+  await expect(page.getByText("Stops before reaching the person")).toHaveText(
+    "Stops before reaching the person, 0.08 m short.",
+  );
+});

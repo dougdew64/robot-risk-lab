@@ -49,7 +49,7 @@ Checked against Rumoca 0.10.4, the version this project uses:
   Rumoca can't itself be the co-simulation master.
 - **It can be stepped from outside.** The package's `WasmSimulationSession` class offers
   `step(dt)`, `set_input(name, value)` and `get(name)`, which is what a JavaScript master needs to
-  drive the plant. **This hasn't been tried yet.** It is the first thing to prototype.
+  drive the plant. The prototype below uses it.
 
 ## The browser and FMUs
 
@@ -100,9 +100,71 @@ description │      │                                 ▼                    
      motion └────────────────────────────────────────────────────────────────────┘
 ```
 
-## Next step
+## The prototype
 
-A small prototype would answer the main technical question. Rewrite the two-layer robot's
-navigation logic in C, compile it to WebAssembly, and drive it against a stepped Rumoca plant from
-JavaScript, in the browser and in Node. Then compare the results with today's all-Modelica version,
-which has closed-form answers to check against.
+The prototype runs the two-layer robot (navigation plus a safety layer, see
+[`autonomy.md`](autonomy.md)) with its decision-making written in C, in the browser and in Node.
+
+| Piece | File |
+|---|---|
+| The robot's body, the plant, in Modelica. Its acceleration is an `input`. | `ExampleRobots.ControlledAMR` in [`src/models/robots/ExampleRobots.mo`](../src/models/robots/ExampleRobots.mo) |
+| The controller in C: the same two layers as `ExampleRobots.TwoLayerAMR`, as discrete-time code | [`src/controllers/ExampleTwoLayer/controller.c`](../src/controllers/ExampleTwoLayer/controller.c) |
+| The compiled controller, 989 bytes of WebAssembly, committed as a vendor would deliver it | `src/controllers/ExampleTwoLayer/controller.wasm` (rebuild with `npm run build:controllers`) |
+| The controller's manifest: inputs, outputs, parameters, events and sample period, in the role of FMI's `modelDescription.xml` | [`src/controllers/ExampleTwoLayer/controller.json`](../src/controllers/ExampleTwoLayer/controller.json) |
+| The co-simulation master, shared by the browser worker and Node | [`src/cosim.js`](../src/cosim.js) |
+| Tests | [`tests/cosim.test.mjs`](../tests/cosim.test.mjs), and the browser tests |
+
+Every 10 ms the master reads the distance to the obstacle and the robot's speed from the plant,
+calls the controller's `step`, applies the commanded acceleration to the plant as an input, and
+advances the plant 10 ms. On the demo page, choose the robot "navigation plus safety layer,
+controller in C (WebAssembly)".
+
+### Results
+
+The C controller is compared with the same logic written in Modelica, which has closed-form
+answers:
+
+| Case | All-Modelica (continuous) | C controller, every 10 ms |
+|---|---|---|
+| Person standing 6 m ahead, navigation working | stops 1.000 m short | stops 1.000 m short |
+| … with a navigation fault | 0.088 m short | 0.083 m short |
+| Person steps out 1.5 m ahead | 0.544 m short | 0.532 m short |
+| … with a navigation fault | 0.088 m short | 0.083 m short |
+| Person standing 6.005 m ahead, 2 m/s, navigation fault | reaches the person at 1.265 m/s | reaches the person at **1.288 m/s** |
+
+The tests check that the two agree to within what 10 ms sampling explains, and check sampled
+results exactly against hand calculations. Each co-simulated run takes about 30–90 ms in Node.
+
+**Timing is part of the physics.** A controller that acts every 10 ms notices a field violation up
+to one period late, and starts braking up to one period late. In the last row that adds about 2% to
+the impact speed. A real robot's controller period and computation delay belong in its model.
+
+### What the prototype taught us
+
+- **Rumoca's session follows FMI's rules.** Once a model calls `terminate()`, the session moves to
+  FMI's "Terminated" state and refuses every further read, so the final state can't be read. The
+  scenarios therefore have a parameter, `endWhenRobotStops`, that the master turns off; the master
+  ends the run itself after reading the final state. FMI itself appears to allow reading values
+  after termination, so Rumoca may be stricter than the standard here. That is worth confirming
+  and raising with Rumoca's developers.
+- **Only top-level inputs can be supplied from outside.** In Modelica, an `input` inside a component
+  (such as the robot's `a_cmd`) is just an unconnected variable. The generated study therefore
+  declares a top-level input for each controller command and connects it to the robot
+  (`composeStudy`'s `inputs` option).
+- **Rumoca won't list a model's parameters while an input has no value.** For listing, the study
+  ties the command to zero instead (`holdInputsAtZero`). The list doesn't depend on it.
+- **Floating-point time needs care.** Sample times are sums of 0.01, so 3.57 can arrive as
+  3.5699999…, delaying an action by a whole period. The controller compares times with a small
+  tolerance. Real controllers often count ticks instead.
+- **Tiny controllers are inlined.** Vite embeds a WebAssembly file under 4 KB in the JavaScript as
+  a data URL; a real controller would be served as its own file. The code is the same either way.
+
+### Limitations, and next steps
+
+- The controller has one output, and the master supports only that. Real controllers have many.
+- Commands take effect at the instant they're computed. Computation delay isn't modelled yet.
+- The controller is still fed `obstacleDistance`, the low-fidelity perception result. Real
+  controllers need simulated sensor data, which depends on the world-description interface.
+- Controller parameters are set by number (`set_parameter(id, value)`), listed in the manifest.
+  Wrapping controllers in an FMI-style C interface would let the same controller run in standard FMI
+  tools too.

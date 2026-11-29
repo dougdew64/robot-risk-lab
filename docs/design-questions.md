@@ -53,6 +53,11 @@ in two ([`real-controllers.md`](real-controllers.md)):
 Today's `obstacleDistance` interface stays as a deliberately low-fidelity level, for quick
 behavioural models and screening sweeps.
 
+**Prototype.** `ExampleRobots.ControlledAMR` is a plant whose acceleration is an `input`, driven by
+a controller written in C and compiled to WebAssembly. Its controller still reads
+`obstacleDistance`, so level 2 is not yet exercised; level 1 is the controller's manifest
+(inputs from `robot.obstacleDistance` and `robot.v`, output to `a_cmd`).
+
 **Precedents to study.** ASAM OSI (Open Simulation Interface), which defines world "ground truth"
 and sensor data for automated-driving simulation, and is the closest model for level 2. FMI, for how
 component interfaces are declared and versioned. SSP, for how components are wired into a system.
@@ -89,7 +94,9 @@ measures the outcomes. ISO/TS 15066's force and pressure limits as acceptance cr
   the robot's contact stiffness and geometry. Should the interface carry those?
 - Should harm calculations live in each scenario, or in a shared library that all scenarios use?
 - How a scenario declares its outcomes, so the page and sweeps can find them without
-  scenario-specific code. Today the page looks for `impactSpeed`, `gap`, `robot.t_navBrake` and
+  scenario-specific code. A controller's manifest already declares its events (when navigation
+  braked, when the safety layer tripped), which the co-simulation records under the same names as
+  the all-Modelica robot's; scenarios could declare outcomes the same way. Today the page looks for `impactSpeed`, `gap`, `robot.t_navBrake` and
   `robot.t_safetyTrip` by name.
 
 **Autonomy.** For autonomous robots, how often the robot gets close to harm matters as much as the
@@ -144,7 +151,8 @@ physical change.
 
 **Today.** All models are Modelica source, readable by anyone.
 
-**Decided: controllers are delivered as WebAssembly.** Real controllers will be compiled to
+**Decided: controllers are delivered as WebAssembly.** A prototype works
+([`real-controllers.md`](real-controllers.md#the-prototype)). Real controllers will be compiled to
 WebAssembly, so they can run in the browser and also, unchanged, in Node.js for large studies
 ([`real-controllers.md`](real-controllers.md)). A vendor can compile its controller to WebAssembly
 itself and supply only the binary, which hides more than source code does. It isn't a strong
@@ -185,6 +193,9 @@ themselves.
   support the standard layout, but that hasn't been tried.
 - Versioning each contributor's package, and recording which versions a study used.
 - Whether the catalog should be discovered from the models rather than listed by hand.
+- Controllers live in `src/controllers/<name>/`, each a compiled `controller.wasm` plus a
+  `controller.json` manifest (and, for the example, its C source). A robot in the catalog names its
+  controller.
 
 **Autonomy.** Each robot model's version should identify the version of the autonomy software it
 represents, so results can be tied to a software release.

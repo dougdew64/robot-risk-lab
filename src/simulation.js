@@ -29,6 +29,18 @@ export function parseSimulation(raw) {
 }
 
 /**
+ * The reverse of parseSimulation: a run as the JSON string `simulate_model`
+ * would have returned. Lets a co-simulated run travel the same path as a
+ * Rumoca run.
+ *
+ * @param {Run} run
+ * @returns {string}
+ */
+export function runToJson(run) {
+  return JSON.stringify({ payload: { names: Object.keys(run.series), allData: [run.time, ...Object.values(run.series)] } });
+}
+
+/**
  * Where and when the robot stopped: the first sample at which its speed has
  * fallen to (effectively) zero.
  *

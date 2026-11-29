@@ -4,7 +4,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";
-import { CATALOG, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
+import { CATALOG, RUN_CONTROL_PARAMETERS, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
+import { controllerInputs, controllerParameters } from "./cosim.js";
+import { CONTROLLERS } from "./controllers";
 import type { WorkerMessage, WorkerRequest } from "./rumoca.worker";
 
 const REPO_URL = "https://github.com/dougdew64/robot-risk-lab";
@@ -54,6 +56,18 @@ function label(p: ParameterInfo): string {
   return p.unit ? `${text} (${prettyUnit(p.unit)})` : text;
 }
 
+/**
+ * The study for a choice of robot and scenario. A robot driven by a controller
+ * exposes the controller's command as a study input, and runs as a
+ * co-simulation.
+ */
+function studyFor(choice: Choice, { forListing = false } = {}) {
+  const name = CATALOG.robots.find((r) => r.model === choice.robot)?.controller;
+  const controller = name ? { name, ...CONTROLLERS[name] } : null;
+  const inputs = controller ? controllerInputs(controller.manifest) : [];
+  return { ...composeStudy(LIBRARY, choice, { inputs, holdInputsAtZero: forListing }), controller };
+}
+
 export default function App() {
   const [choice, setChoice] = useState<Choice>({
     robot: CATALOG.robots[0].model,
@@ -66,6 +80,8 @@ export default function App() {
   const worker = useRef<Worker | null>(null);
   // The id of the latest request; replies to older requests are ignored.
   const latest = useRef(0);
+  // The choice the latest request was made for.
+  const requested = useRef<Choice>(choice);
 
   useEffect(() => {
     const w = new Worker(new URL("./rumoca.worker.ts", import.meta.url), { type: "module" });
@@ -83,7 +99,13 @@ export default function App() {
           setResult({ kind: "error", message: message.outcome.error });
           return;
         }
-        const params = parseParameters(message.outcome.raw);
+        // The models' parameters, less those that control the run, plus the
+        // controller's parameters if the robot has one.
+        const { controller } = studyFor(requested.current);
+        const params = [
+          ...parseParameters(message.outcome.raw).filter((p) => !RUN_CONTROL_PARAMETERS.includes(p.name)),
+          ...(controller ? controllerParameters(controller.manifest) : []),
+        ];
         setParameters(params);
         setValues(Object.fromEntries(params.map((p) => [p.name, p.defaultValue])));
       } else {
@@ -125,7 +147,9 @@ export default function App() {
   useEffect(() => {
     setParameters(null);
     setResult({ kind: "idle" });
-    post({ kind: "describe", ...composeStudy(LIBRARY, choice) });
+    requested.current = choice;
+    const { source, model } = studyFor(choice, { forListing: true });
+    post({ kind: "describe", source, model });
   }, [choice]);
 
   function simulate() {
@@ -147,7 +171,13 @@ export default function App() {
       }
     }
     setResult({ kind: "running" });
-    post({ kind: "simulate", ...composeStudy(LIBRARY, choice), tEnd: MAX_DURATION, dt: 0.001, overrides: values });
+    const { source, model, controller } = studyFor(choice);
+    // Parameters the models don't declare (the controller's) aren't Modelica overrides.
+    if (controller) {
+      post({ kind: "cosimulate", source, model, controller: controller.name, tEnd: MAX_DURATION, overrides: values });
+    } else {
+      post({ kind: "simulate", source, model, tEnd: MAX_DURATION, dt: 0.001, overrides: values });
+    }
   }
 
   const muted = { color: "#666", fontSize: "0.9em" };
@@ -228,6 +258,12 @@ export default function App() {
             {CATALOG.robots.map((r) => <option key={r.model} value={r.model}>{r.title}</option>)}
           </select>
         </label>
+        {studyFor(choice).controller && (
+          <p style={muted}>
+            This robot's decisions come from a controller written in C and compiled to WebAssembly. It runs in your
+            browser every 10 ms, alongside Rumoca simulating the robot's body.
+          </p>
+        )}
         {fields(robotParams)}
 
         {!parameters && simulator.status !== "failed" && <p style={muted}>Reading the models' parameters…</p>}
