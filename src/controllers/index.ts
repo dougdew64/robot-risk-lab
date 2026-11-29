@@ -1,10 +1,11 @@
 // The controllers available to the page, by name (the `controller` of a robot
-// in CATALOG, in src/study.js). Each is a manifest plus a compiled WebAssembly
-// module; `?url` makes Vite copy the .wasm into the built site and give its
-// address, so the worker can fetch it.
+// in CATALOG, in src/study.js). Each is a model description (in the structure
+// of FMI 3.0's modelDescription.xml) plus a compiled WebAssembly module with
+// FMI 3.0's co-simulation functions; `?url` makes Vite copy the .wasm into the
+// built site and give its address, so the worker can fetch it.
 
 import type { ControllerManifest } from "../cosim.js";
-import exampleTwoLayerManifest from "./ExampleTwoLayer/controller.json";
+import exampleTwoLayerManifest from "./ExampleTwoLayer/modelDescription.json";
 import exampleTwoLayerWasm from "./ExampleTwoLayer/controller.wasm?url";
 
 export const CONTROLLERS: Record<string, { manifest: ControllerManifest; wasmUrl: string }> = {

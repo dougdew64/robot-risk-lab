@@ -1,0 +1,39 @@
+{
+  "comment": "Follows the structure of FMI 3.0's modelDescription.xml, written as JSON. Annotations holds this project's own information, as FMI's <Annotations><Tool> element does.",
+  "fmiVersion": "3.0",
+  "modelName": "ExampleTwoLayer",
+  "instantiationToken": "{6f1c2a9e-2b7d-4c1e-9a53-0c2f5e8d7b41}",
+  "description": "Example two-layer controller (navigation plus safety layer), written in C and compiled to WebAssembly",
+  "version": "0.2.0",
+  "generationTool": "Hand-written C, compiled with Clang to WebAssembly",
+  "CoSimulation": {
+    "modelIdentifier": "ExampleTwoLayer",
+    "canHandleVariableCommunicationStepSize": false,
+    "fixedInternalStepSize": 0.01
+  },
+  "DefaultExperiment": { "stepSize": 0.01 },
+  "ModelVariables": [
+    { "name": "navRange", "valueReference": 0, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 8, "unit": "m", "min": 0, "description": "Navigation: perception range" },
+    { "name": "standoff", "valueReference": 1, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 1, "unit": "m", "min": 0, "description": "Navigation: distance at which it plans to stop short of an obstacle" },
+    { "name": "a_nav", "valueReference": 2, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 0.5, "unit": "m/s2", "min": 0.1, "description": "Navigation: planned deceleration" },
+    { "name": "a_navMax", "valueReference": 3, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 1, "unit": "m/s2", "min": 0.1, "description": "Navigation: maximum deceleration" },
+    { "name": "navFault", "valueReference": 4, "type": "Boolean", "causality": "parameter", "variability": "tunable", "start": false, "description": "Navigation: inject a perception fault, so navigation never sees the obstacle" },
+    { "name": "protectiveField", "valueReference": 5, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 0.8, "unit": "m", "min": 0, "description": "Safety: protective field length" },
+    { "name": "t_react", "valueReference": 6, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 0.1, "unit": "s", "min": 0, "description": "Safety: time from field violation to full braking" },
+    { "name": "a_brake", "valueReference": 7, "type": "Float64", "causality": "parameter", "variability": "tunable", "start": 2, "unit": "m/s2", "min": 0.1, "description": "Safety: stopping deceleration" },
+    { "name": "distance", "valueReference": 10, "type": "Float64", "causality": "input", "variability": "discrete", "start": 1e9, "unit": "m", "description": "Distance to the nearest obstacle ahead" },
+    { "name": "speed", "valueReference": 11, "type": "Float64", "causality": "input", "variability": "discrete", "start": 0, "unit": "m/s", "description": "Robot's speed" },
+    { "name": "a_cmd", "valueReference": 20, "type": "Float64", "causality": "output", "variability": "discrete", "unit": "m/s2", "description": "Commanded acceleration" },
+    { "name": "t_navBrake", "valueReference": 30, "type": "Float64", "causality": "local", "variability": "discrete", "unit": "s", "description": "When navigation began braking (1e9 if never)" },
+    { "name": "t_safetyTrip", "valueReference": 31, "type": "Float64", "causality": "local", "variability": "discrete", "unit": "s", "description": "When the protective field was violated (1e9 if never)" }
+  ],
+  "Annotations": {
+    "robot-risk-lab": {
+      "comment": "How this controller connects to a robot body (plant) in a study.",
+      "plant": "ExampleRobots.ControlledAMR",
+      "inputs": { "distance": "robot.obstacleDistance", "speed": "robot.v" },
+      "outputs": { "a_cmd": "a_cmd" },
+      "events": { "t_navBrake": "robot.t_navBrake", "t_safetyTrip": "robot.t_safetyTrip" }
+    }
+  }
+}

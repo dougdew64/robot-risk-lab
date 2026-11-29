@@ -108,15 +108,17 @@ The prototype runs the two-layer robot (navigation plus a safety layer, see
 | Piece | File |
 |---|---|
 | The robot's body, the plant, in Modelica. Its acceleration is an `input`. | `ExampleRobots.ControlledAMR` in [`src/models/robots/ExampleRobots.mo`](../src/models/robots/ExampleRobots.mo) |
-| The controller in C: the same two layers as `ExampleRobots.TwoLayerAMR`, as discrete-time code | [`src/controllers/ExampleTwoLayer/controller.c`](../src/controllers/ExampleTwoLayer/controller.c) |
-| The compiled controller, 989 bytes of WebAssembly, committed as a vendor would deliver it | `src/controllers/ExampleTwoLayer/controller.wasm` (rebuild with `npm run build:controllers`) |
-| The controller's manifest: inputs, outputs, parameters, events and sample period, in the role of FMI's `modelDescription.xml` | [`src/controllers/ExampleTwoLayer/controller.json`](../src/controllers/ExampleTwoLayer/controller.json) |
+| The controller in C: the same two layers as `ExampleRobots.TwoLayerAMR`, as discrete-time code, exporting FMI 3.0's co-simulation functions | [`src/controllers/ExampleTwoLayer/controller.c`](../src/controllers/ExampleTwoLayer/controller.c) |
+| The compiled controller, about 3 KB of WebAssembly, committed as a vendor would deliver it | `src/controllers/ExampleTwoLayer/controller.wasm` (rebuild with `npm run build:controllers`) |
+| The controller's model description: its variables (parameters, inputs, output, recorded events) by value reference, and its sample period, in the structure of FMI 3.0's `modelDescription.xml`, plus how it connects to a robot body | [`src/controllers/ExampleTwoLayer/modelDescription.json`](../src/controllers/ExampleTwoLayer/modelDescription.json) |
 | The co-simulation master, shared by the browser worker and Node | [`src/cosim.js`](../src/cosim.js) |
 | Tests | [`tests/cosim.test.mjs`](../tests/cosim.test.mjs), and the browser tests |
 
-Every 10 ms the master reads the distance to the obstacle and the robot's speed from the plant,
-calls the controller's `step`, applies the commanded acceleration to the plant as an input, and
-advances the plant 10 ms. On the demo page, choose the robot "navigation plus safety layer,
+The master follows FMI 3.0's calling sequence for a co-simulation FMU. It instantiates the
+controller and sets its parameters during initialization. Then, every 10 ms, it reads the distance to
+the obstacle and the robot's speed from the plant, sets them as the controller's inputs
+(`fmi3SetFloat64`), reads the commanded acceleration (`fmi3GetFloat64`), applies it to the plant as an
+input, advances the plant 10 ms, and advances the controller (`fmi3DoStep`). On the demo page, choose the robot "navigation plus safety layer,
 controller in C (WebAssembly)".
 
 ### Results
@@ -138,6 +140,19 @@ results exactly against hand calculations. Each co-simulated run takes about 30â
 **Timing is part of the physics.** A controller that acts every 10 ms notices a field violation up
 to one period late, and starts braking up to one period late. In the last row that adds about 2% to
 the impact speed. A real robot's controller period and computation delay belong in its model.
+
+### FMI 3.0's interface
+
+The controller exports FMI 3.0's co-simulation functions (`fmi3InstantiateCoSimulation`,
+`fmi3EnterInitializationMode`, `fmi3SetFloat64`, `fmi3GetFloat64`, `fmi3DoStep`, `fmi3Terminate` and
+the rest), with FMI's signatures, and addresses its variables by *value reference*, as listed in its
+model description. A vendor who can export an FMU as C source should need little glue to deliver the
+same thing. The first version of the prototype used a small interface of the project's own; moving to
+FMI's changed none of the results.
+
+The controller's output depends directly on its inputs at the same instant, as a sampled controller's
+command does. So the master sets the inputs and then reads the output at the same communication
+point, before stepping. Commands still take effect with no computation delay, exactly as before.
 
 ### What the prototype taught us
 
@@ -165,6 +180,8 @@ the impact speed. A real robot's controller period and computation delay belong 
 - Commands take effect at the instant they're computed. Computation delay isn't modelled yet.
 - The controller is still fed `obstacleDistance`, the low-fidelity perception result. Real
   controllers need simulated sensor data, which depends on the world-description interface.
-- Controller parameters are set by number (`set_parameter(id, value)`), listed in the manifest.
-  Wrapping controllers in an FMI-style C interface would let the same controller run in standard FMI
-  tools too.
+- The controller follows FMI 3.0's function names, signatures and calling sequence, but it is not a
+  complete FMU: it is a bare WebAssembly module rather than a zipped FMU archive, its model
+  description is JSON rather than XML, it allows only one instance, it ignores logging callbacks, and
+  it exports one function FMI doesn't define (`rrl_buffer`, a scratch area for the arrays FMI passes
+  by pointer, because a freestanding C module has no memory allocator).

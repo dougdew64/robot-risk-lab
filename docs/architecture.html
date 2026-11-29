@@ -235,7 +235,7 @@ models and sweep logic are added.</p>
   <tr><td><code>src/rumoca.worker.ts</code></td><td>TypeScript</td><td>Runs the simulator in the background so the page never freezes.</td></tr>
   <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Combines a robot and a scenario into a study; lists the robots and scenarios on offer. Shared by the page and the tests.</td></tr>
   <tr><td><code>src/cosim.js</code></td><td>JavaScript</td><td>Runs a robot whose controller is compiled to WebAssembly: steps the robot's body in Rumoca and calls the controller every sample period. Shared by the page's worker and the tests.</td></tr>
-  <tr><td><code>src/controllers/</code></td><td>C, JSON, WebAssembly</td><td>Robot controllers: each a compiled <code>controller.wasm</code> and a <code>controller.json</code> manifest. Today: <code>ExampleTwoLayer</code>, with its C source.</td></tr>
+  <tr><td><code>src/controllers/</code></td><td>C, JSON, WebAssembly</td><td>Robot controllers: each a compiled <code>controller.wasm</code> (with FMI 3.0's co-simulation functions) and a <code>modelDescription.json</code> manifest. Today: <code>ExampleTwoLayer</code>, with its C source.</td></tr>
   <tr><td><code>src/assessment.js</code>, <code>src/assessment/</code></td><td>JavaScript, JSON</td><td>Turns a run's measurements into contact forces, ratings, outcome categories and near-miss measures, using placeholder body-region data and rating guidelines.</td></tr>
   <tr><td><code>src/sweep.js</code>, <code>src/plans/</code></td><td>JavaScript, JSON</td><td>Study plans: the insurer's, vendor's and operator's files, and the code that expands a plan into runs, runs them and summarizes the results.</td></tr>
   <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output: the whole run, where the robot stopped, a variable's final value. Shared by the page and the tests.</td></tr>
@@ -734,31 +734,42 @@ columns follow the names in order. <code>parseSimulation</code> turns that into
 milliseconds. This is called <em>software-in-the-loop</em> simulation.</p>
 
 <p>The project's example controller is the two-layer robot's logic (<a href="#two-layer">section
-5.7</a>) rewritten in C. Each call to <code>step</code> receives the time and the robot's sensor
-readings, and returns the acceleration to command:</p>
+5.7</a>) rewritten in C. Its outside follows <strong>FMI 3.0</strong>, the standard for exchanging
+simulation components: it exports the same functions, with the same arguments, that a
+co-simulation FMU does. Inside, a function called <code>compute</code> applies the control law:</p>
 <p class="file">src/controllers/ExampleTwoLayer/controller.c (abridged)</p>
 <pre><code>#define EXPORT(name) __attribute__((export_name(name)))
 
-EXPORT("step") double step(double t, double distance, double speed) {
-  if (t_safetyTrip == NEVER &amp;&amp; distance &lt;= protectiveField) t_safetyTrip = t;
+static void compute(void) {
   ...
-  if (t &gt;= t_safetyTrip + t_react - TIME_TOLERANCE) return -a_brake;   <span class="c">// safety layer</span>
-  if (t &gt;= t_navBrake - TIME_TOLERANCE) { ... return -a; }            <span class="c">// navigation</span>
-  return 0;                                                           <span class="c">// hold speed</span>
-}</code></pre>
-<p><code>EXPORT("step")</code> marks a function that JavaScript may call. Clang, the C compiler,
-can produce WebAssembly directly. <code>npm run build:controllers</code> runs:</p>
+  else if (t &gt;= c.t_safetyTrip + c.t_react - TIME_TOLERANCE) c.a_cmd = -c.a_brake;  <span class="c">// safety layer</span>
+  else if (t &gt;= c.t_navBrake - TIME_TOLERANCE) { ... c.a_cmd = -a; }               <span class="c">// navigation</span>
+  else c.a_cmd = 0;                                                               <span class="c">// hold speed</span>
+}
+
+EXPORT("fmi3SetFloat64")
+fmi3Status fmi3SetFloat64(fmi3Instance instance, const fmi3ValueReference vr[], size_t nvr,
+                          const fmi3Float64 values[], size_t nValues) { ... }</code></pre>
+<p><code>EXPORT("fmi3SetFloat64")</code> marks a function that JavaScript may call. FMI addresses a
+component's variables by number, its <em>value reference</em>: here, 10 is the distance to the
+obstacle, 11 the speed and 20 the commanded acceleration. Clang, the C compiler, can produce
+WebAssembly directly. <code>npm run build:controllers</code> runs:</p>
 <pre><code>clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -o controller.wasm controller.c</code></pre>
 <p><code>--target=wasm32</code> asks for WebAssembly instead of the machine's own instructions;
 <code>-nostdlib</code> leaves out C's standard library, which this controller doesn't need. The
-result is a 989-byte <code>controller.wasm</code>, committed to the repository as a robot vendor
-would deliver it. Beside it, <code>controller.json</code> is a <em>manifest</em> describing the
-controller's inputs, outputs, parameters and sample period, so other code can drive it without
-reading the C. FMI's <code>modelDescription.xml</code> plays the same role for an FMU.</p>
+result is a 3 KB <code>controller.wasm</code>, committed to the repository as a robot vendor would
+deliver it. Beside it, <code>modelDescription.json</code> is a <em>manifest</em>, in the structure of
+FMI's <code>modelDescription.xml</code>. It lists every variable with its value reference, type, unit
+and role (parameter, input, output), and the sample period, so other code can drive the controller
+without reading the C.</p>
 
-<p>JavaScript loads the module and calls its exports like ordinary functions:</p>
+<p>JavaScript loads the module and calls its exports like ordinary functions. FMI passes arrays by
+pointer (an address in the module's memory), so a small wrapper in <code>src/cosim.js</code> writes
+the arrays into the module's memory first:</p>
 <pre><code>const { instance } = await WebAssembly.instantiate(bytes);
-const acceleration = instance.exports.step(t, distance, speed);</code></pre>
+const fmu = fmi3(instance.exports);            <span class="c">// the wrapper</span>
+fmu.setFloat64([10, 11], [distance, speed]);   <span class="c">// value references 10 and 11: the inputs</span>
+const [acceleration] = fmu.getFloat64([20]);   <span class="c">// value reference 20: the output</span></code></pre>
 
 <p><strong>The co-simulation loop.</strong> <code>src/cosim.js</code> couples the controller to the
 robot's body, <code>ExampleRobots.ControlledAMR</code>, a Modelica model whose acceleration is an
@@ -768,10 +779,11 @@ advanced a step at a time:</p>
 <pre><code>for (let k = 0; ; k++) {
   record();                                                    <span class="c">// save every variable's value</span>
   if ((k &gt; 0 &amp;&amp; session.get("robot.v") &lt;= 0) || t &gt;= tEnd) break;
-  const inputs = manifest.inputs.map((i) =&gt; session.get(i.from));   <span class="c">// read the sensors</span>
-  const command = controller.step(t, ...inputs);              <span class="c">// the controller decides</span>
-  session.set_input(output.to, command);                      <span class="c">// apply its command</span>
-  session.step(manifest.period);                              <span class="c">// advance the body 10 ms</span>
+  fmu.setFloat64(inputRefs, inputs.map((name) =&gt; session.get(name)));   <span class="c">// read the sensors</span>
+  const [command] = fmu.getFloat64([output.valueReference]);           <span class="c">// the controller decides</span>
+  session.set_input(studyInput, command);                              <span class="c">// apply its command</span>
+  session.step(period);                                                <span class="c">// advance the body 10 ms</span>
+  fmu.doStep(t, period);                                               <span class="c">// advance the controller</span>
 }</code></pre>
 <p>Choose the robot "controller in C (WebAssembly)" in the demo to run this in your browser: the
 worker answers a <code>cosimulate</code> request with this loop. The tests check it against the same
@@ -1560,7 +1572,8 @@ after a push.</p>
   <dt>JSX</dt><dd>HTML-like syntax inside JavaScript, used by React.</dd>
   <dt>Main thread</dt><dd>The single thread that draws a page and runs its JavaScript.</dd>
   <dt>Manifest</dt><dd>A file describing a component so other code can use it without reading it:
-  here, <code>controller.json</code> lists a controller's inputs, outputs and parameters.</dd>
+  here, <code>modelDescription.json</code> lists a controller's variables, in the structure of FMI's
+  <code>modelDescription.xml</code>.</dd>
   <dt>Markdown</dt><dd>A plain-text format for documents, used by <code>README.md</code>.
   <code>**bold**</code>, <code>[link](url)</code>.</dd>
   <dt>Module</dt><dd>A JavaScript file with its own scope that shares values via
@@ -1610,6 +1623,9 @@ after a push.</p>
   such as near misses for crashes.</dd>
   <dt>Type checker</dt><dd>A tool (<code>tsc</code>) that reads TypeScript's types and reports
   mismatches without running the code.</dd>
+  <dt>Value reference (FMI)</dt><dd>The number by which FMI addresses one of a component's variables,
+  listed in its model description. The controller's output, the commanded acceleration, is value
+  reference 20.</dd>
   <dt>Web Worker</dt><dd>A background thread for a page, which talks to the page only through
   messages.</dd>
   <dt>WebAssembly (wasm)</dt><dd>A fast, compact program format that browsers run, usually compiled

@@ -52,7 +52,7 @@ let parameters, simulate;
 const choice = { robot: plan.robot, scenario: plan.scenario };
 if (robot.controller) {
   const dir = new URL(`src/controllers/${robot.controller}/`, root);
-  const manifest = read(new URL("controller.json", dir));
+  const manifest = read(new URL("modelDescription.json", dir));
   const controller = (await WebAssembly.instantiate(readFileSync(new URL("controller.wasm", dir)))).instance.exports;
   const inputs = controllerInputs(manifest);
   const listing = composeStudy(library, choice, { inputs, holdInputsAtZero: true });

@@ -16,7 +16,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import * as rumoca from "@cognipilot/rumoca";
 import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
 import { CATALOG, composeStudy } from "../src/study.js";
-import { CONTROLLER_PREFIX, controllerInputs, runCoSimulation } from "../src/cosim.js";
+import { CONTROLLER_PREFIX, controllerInputs, controllerPeriod, controllerPlant, fmi3, runCoSimulation } from "../src/cosim.js";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
@@ -32,16 +32,16 @@ const library = [
 ];
 
 const controllerDir = new URL("../src/controllers/ExampleTwoLayer/", import.meta.url);
-const manifest = JSON.parse(readFileSync(new URL("controller.json", controllerDir), "utf8"));
+const manifest = JSON.parse(readFileSync(new URL("modelDescription.json", controllerDir), "utf8"));
 const { instance } = await WebAssembly.instantiate(readFileSync(new URL("controller.wasm", controllerDir)));
 const controller = /** @type {any} */ (instance.exports);
-const T = manifest.period;
+const T = controllerPeriod(manifest);
 
 /** Runs the C controller with the plant in `scenario`. Overrides use the all-Modelica robot's names. */
 function cosim(scenario, overrides = {}) {
   const { source, model } = composeStudy(
     library,
-    { scenario, robot: manifest.plant },
+    { scenario, robot: controllerPlant(manifest) },
     { inputs: controllerInputs(manifest) },
   );
   // The all-Modelica robot's decision-making parameters ("robot.x") are the
@@ -117,27 +117,61 @@ test("sampling makes a real difference to harm: the C controller reaches the per
   close(finalValue(cosim("ExampleScenarios.PersonAhead", overrides), "impactSpeed"), Math.sqrt(1.66), 1e-3, "sampled");
 });
 
-test("the controller's WebAssembly exports what its manifest promises", () => {
-  for (const name of ["reset", "set_parameter", "step", ...manifest.events.map((e) => e.name)]) {
+test("the controller's WebAssembly exports FMI 3.0's co-simulation functions", () => {
+  for (const name of [
+    "fmi3GetVersion", "fmi3InstantiateCoSimulation", "fmi3FreeInstance", "fmi3EnterInitializationMode",
+    "fmi3ExitInitializationMode", "fmi3Reset", "fmi3Terminate", "fmi3SetFloat64", "fmi3GetFloat64",
+    "fmi3SetBoolean", "fmi3GetBoolean", "fmi3DoStep",
+  ]) {
     assert.equal(typeof controller[name], "function", `exports ${name}`);
   }
-  for (const p of manifest.parameters) assert.equal(controller.set_parameter(p.id, p.default), 0, p.name);
-  assert.equal(controller.set_parameter(99, 0), -1, "rejects an unknown parameter");
+  // fmi3GetVersion returns a C string: "3.0".
+  const at = controller.fmi3GetVersion();
+  const bytes = new Uint8Array(controller.memory.buffer, at, 3);
+  assert.equal(new TextDecoder().decode(bytes), "3.0");
+  assert.equal(manifest.fmiVersion, "3.0");
+});
+
+test("the controller follows FMI 3.0's calling sequence, addressed by value references", () => {
+  const fmu = fmi3(controller);
+  const vr = (name) => manifest.ModelVariables.find((v) => v.name === name).valueReference;
+  fmu.instantiate();
+  fmu.enterInitializationMode(0);
+  // Every parameter's start value in the model description matches the C code.
+  for (const p of manifest.ModelVariables.filter((v) => v.causality === "parameter" && v.type === "Float64")) {
+    assert.deepEqual(fmu.getFloat64([p.valueReference]), [p.start], p.name);
+  }
+  fmu.exitInitializationMode();
+  // An obstacle 0.5 m ahead at 1.5 m/s: inside the 0.8 m protective field, so
+  // the safety layer trips at once; for its 0.1 s response time navigation
+  // brakes at its maximum, 1 m/s^2.
+  fmu.setFloat64([vr("distance"), vr("speed")], [0.5, 1.5]);
+  assert.deepEqual(fmu.getFloat64([vr("a_cmd")]), [-1]);
+  assert.deepEqual(fmu.getFloat64([vr("t_safetyTrip"), vr("t_navBrake")]), [0, 0]);
+  // Ten steps of 10 ms later, the safety layer brakes at 2 m/s^2.
+  for (let k = 0; k < 10; k++) fmu.doStep(k * 0.01, 0.01);
+  fmu.setFloat64([vr("distance"), vr("speed")], [0.4, 1.4]);
+  assert.deepEqual(fmu.getFloat64([vr("a_cmd")]), [-2]);
+  // Outputs and recorded events can't be set; unknown value references are rejected.
+  assert.throws(() => fmu.setFloat64([vr("a_cmd")], [0]), /FMI status 3/);
+  assert.throws(() => fmu.getFloat64([99]), /FMI status 3/);
+  fmu.terminate();
+  fmu.freeInstance();
 });
 
 test("every catalog robot with a controller names that controller's plant", () => {
   const robots = CATALOG.robots.filter((r) => r.controller);
   assert.ok(robots.length > 0);
   for (const r of robots) {
-    assert.equal(r.controller, manifest.name);
-    assert.equal(r.model, manifest.plant);
+    assert.equal(r.controller, manifest.modelName);
+    assert.equal(r.model, controllerPlant(manifest));
   }
 });
 
 test("a controller's study can list its parameters, with the controller's command held at zero", () => {
   const { source, model } = composeStudy(
     library,
-    { scenario: "ExampleScenarios.PersonStepsOut", robot: manifest.plant },
+    { scenario: "ExampleScenarios.PersonStepsOut", robot: controllerPlant(manifest) },
     { inputs: controllerInputs(manifest), holdInputsAtZero: true },
   );
   const names = JSON.parse(rumoca.model_parameter_metadata(source, model)).map((p) => p.name);

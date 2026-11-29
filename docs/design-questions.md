@@ -311,18 +311,21 @@ without revealing their internals. Checked: Rumoca 0.10.4 can't import FMUs (it 
 and standard FMUs carry native binaries that a browser can't load, which is why WebAssembly is
 the delivery format.
 
-**Decided on 2026-11-29, not yet implemented.**
+**Decided on 2026-11-29.** Only the second item is implemented: the first is a future option, and
+the third depends on question 4's spot checks, which are deferred.
 
 - **WebAssembly stays the default; vendor-hosted execution is a future option.** For vendors who
   won't let a binary leave their premises, a controller could run on the vendor's own server, modelled
   on the Modelica Association's **DCP (Distributed Co-simulation Protocol)**, which runs a component
   on a remote machine and exchanges signals over a network. It can't run offline, and the network
   delay becomes part of the controller's timing, which is safety-relevant.
-- **Controllers adopt FMI 3.0's co-simulation interface.** The WebAssembly module's functions follow
-  FMI 3.0's co-simulation function names and conventions (instantiate, set values, take a step, get
-  values), and the manifest follows the structure of FMI's `modelDescription.xml`. This replaces the
-  project's own interface (`reset`, `set_parameter`, `step`) with a standard, so a vendor who can
-  export an FMU as C source needs little glue code.
+- **Controllers adopt FMI 3.0's co-simulation interface. Implemented.** The example controller
+  exports FMI 3.0's co-simulation functions with FMI's signatures, its variables are addressed by
+  value reference, and its manifest is `modelDescription.json`, in the structure of FMI's
+  `modelDescription.xml`. The master follows FMI's calling sequence. This replaced the project's own
+  interface (`reset`, `set_parameter`, `step`) without changing any result. See
+  [`real-controllers.md`](real-controllers.md#fmi-30s-interface) for where it differs from a complete
+  FMU.
 - **Test suites are public; the sample is private.** As IIHS and Euro NCAP publish their protocols,
   scenarios and their distributions are public, so vendors know what they're tested against. As Euro
   NCAP picks its verification tests at random, the seed that selects spot checks (question 4) is kept
@@ -347,7 +350,7 @@ offer is `CATALOG` in [`src/study.js`](../src/study.js); their parameters come f
 themselves.
 
 Controllers live in `src/controllers/<name>/`, each a compiled `controller.wasm` plus a
-`controller.json` manifest (and, for the example, its C source). A robot in the catalog names its
+`modelDescription.json` (and, for the example, its C source). A robot in the catalog names its
 controller.
 
 **Decided on 2026-11-29, not yet implemented.**
