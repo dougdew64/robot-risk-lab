@@ -81,8 +81,9 @@ how often the robot gets close to trouble, and how productive it is.
   motors, brakes), which Modelica handles well. Decision-making may be rules, a planner, or a learned
   neural network that can't be written as equations at all, and it may be the part vendors most want
   to keep private. It could be represented as a simplified behavioural model in Modelica, as a
-  compiled black-box model exchanged through FMI, or, eventually, by running the robot's real
-  software in the loop.
+  compiled black-box model exchanged through FMI, or by running the robot's real controller software
+  in the loop. The project has chosen the last for real robots: controllers compiled to WebAssembly,
+  coupled to a Modelica plant. See [`real-controllers.md`](real-controllers.md).
 - **The interface between robot and scenario will grow**, with richer perception inputs and
   scenarios containing agents that respond.
 - **Results must record the software version** of the autonomy they describe.

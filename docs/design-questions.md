@@ -40,12 +40,28 @@ every robot and every scenario depends on it.
 | Scenario sets, at the start | `v0`: the robot's starting speed (the scenario binds it with `final`) |
 | Robot → scenario | `x`, `v`: distance travelled and speed; `m`: mass, for harm assessment |
 
-**Precedents to study.** FMI, for how model interfaces are declared and versioned. ASAM
-OpenSCENARIO, for how a scenario describes a world without describing the vehicle under test.
+**Decided: two levels.** Real robots run real controller software (C/C++, often generated from
+Simulink), which expects what real sensors produce, not a perception result. So the interface splits
+in two ([`real-controllers.md`](real-controllers.md)):
+
+1. **Inside the robot, defined by each vendor:** controller, plant and sensor models wired through
+   the robot's real input and output signals. Scenarios never see this level.
+2. **Between robot and world, standardized by this project:** a *description of the world* (where
+   objects and people are, their shapes and how they move) that the robot's own sensor models turn
+   into sensor data, plus the robot body's motion in return.
+
+Today's `obstacleDistance` interface stays as a deliberately low-fidelity level, for quick
+behavioural models and screening sweeps.
+
+**Precedents to study.** ASAM OSI (Open Simulation Interface), which defines world "ground truth"
+and sensor data for automated-driving simulation, and is the closest model for level 2. FMI, for how
+component interfaces are declared and versioned. SSP, for how components are wired into a system.
+ASAM OpenSCENARIO, for how a scenario describes a world without describing the vehicle under test.
 
 **Open.**
-- What comes next: two-dimensional motion, the robot's footprint, a sensor's field of view,
-  occlusion?
+- What the world description contains first: two-dimensional motion, shapes and footprints, moving
+  people, occlusion?
+- How much of OSI to adopt directly, rather than imitate.
 - Separate interfaces per robot type (mobile robots, arms, delivery robots), or one general
   interface?
 - How interface versions are managed. `RiskLab` carries `annotation(version = "0.1.0")`, but nothing
@@ -128,12 +144,22 @@ physical change.
 
 **Today.** All models are Modelica source, readable by anyone.
 
+**Decided: controllers are delivered as WebAssembly.** Real controllers will be compiled to
+WebAssembly, so they can run in the browser and also, unchanged, in Node.js for large studies
+([`real-controllers.md`](real-controllers.md)). A vendor can compile its controller to WebAssembly
+itself and supply only the binary, which hides more than source code does. It isn't a strong
+protection, though, because WebAssembly can be decompiled.
+
 **Precedents to study.** FMI, which exists largely so organizations can exchange compiled models
-without revealing their internals. Rumoca's package mentions FMI internally; whether it can import
-FMI models has not been checked.
+without revealing their internals. Checked: Rumoca 0.10.4 can't import FMUs (it can export eFMI),
+and standard FMUs carry native binaries that a browser can't load, which is why WebAssembly is
+the delivery format.
 
 **Open.**
-- Will vendors need to supply black-box robot models?
+- Is WebAssembly's level of protection enough for vendors, or will some controllers have to run
+  only on a vendor's own server?
+- Whether to wrap WebAssembly controllers in an FMI-style interface, so the same controller could
+  also be used in standard FMI tools.
 - Should parts of an insurer's test suite stay private, so robots can't be tuned to pass it?
 
 **Autonomy.** The robot's decision-making is likely the part vendors most want to keep private, and

@@ -38,6 +38,11 @@ which makes that arrangement central to the risk analysis of autonomy.
 automated driving and mobile robotics that the project learns from, and what the project's first
 autonomy example shows.
 
+Real robots run real controller software, in C or C++, often generated from Simulink. The project
+will simulate those controllers **compiled to WebAssembly**, coupled to a Modelica model of the
+robot's body, so a robot's real behaviour can be explored in the browser and studied at scale in
+Node.js. [`docs/real-controllers.md`](docs/real-controllers.md) describes that architecture.
+
 ## What it is being built to do
 
 One simulation with fixed inputs is not a risk estimate. The project is being built around three
@@ -88,6 +93,12 @@ practices and standards as much as possible, rather than invent its own. In part
 - **[ASAM OpenSCENARIO](https://www.asam.net/standards/detail/openscenario/)** describes driving
   scenarios separately from the vehicles tested in them, for simulation-based testing of automated
   driving.
+- **[SSP](https://ssp-standard.org/)**, a companion standard to FMI, describes how simulation
+  components are wired together and configured, much like this project's studies.
+- **[ASAM OSI](https://www.asam.net/standards/detail/osi/)**, the Open Simulation Interface,
+  defines the world descriptions and sensor data passed between scenario simulators, sensor models
+  and automated-driving functions. It is the model for this project's interface between robots and
+  the world.
 - **Robot safety standards** supply acceptance criteria: for example **ISO/TS 15066**'s force and
   pressure limits for collaborative robots, and the **ANSI/A3 R15.08** series and **ISO 3691-4**
   for industrial mobile robots and driverless trucks.
