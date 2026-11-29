@@ -114,3 +114,99 @@ test("every robot in the catalog runs in every scenario in the catalog", () => {
 test("a study refuses names that are not Modelica class names", () => {
   assert.throws(() => composeStudy(library, { ...choice, robot: "x; end Study; model Evil" }));
 });
+
+// ---------------------------------------------------------------------------
+// TwoLayerAMR: navigation (plans a stop `standoff` short of an obstacle at
+// deceleration a_nav, up to a_navMax) plus a safety layer (protective field
+// P, response time t_s, deceleration a_s). Defaults: m 600, standoff 1,
+// a_nav 0.5, a_navMax 1, P 0.8, t_s 0.1, a_s 2.
+
+const twoLayer = { robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenarios.PersonAhead" };
+const stepsOut = { robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenarios.PersonStepsOut" };
+
+/** Simulates a study given as { robot, scenario } with the given overrides. */
+function run(which, overrides = {}) {
+  const { source, model } = composeStudy(library, which);
+  return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
+}
+
+const NEVER = 1e9;
+
+test("navigation alone stops the robot at its standoff distance, and the safety layer never trips", () => {
+  // Person 6 m ahead, v0 = 1.5. Navigation brakes at a_nav = 0.5 once the gap
+  // is 1 + 1.5^2 / (2 * 0.5) = 3.25 m, i.e. at x = 2.75 m, t = 1.8333 s.
+  // It stops at x = 5 m (gap 1 m) at t = 1.8333 + 1.5 / 0.5 = 4.8333 s.
+  const r = run(twoLayer, { personDistance: 6, robotSpeed: 1.5 });
+  const facts = stoppingFacts(r, "robot.");
+  close(facts.stoppingDistance, 5.0, 1e-3, "stopping distance");
+  close(facts.stoppingTime, 4.8333, 5e-3, "stopping time");
+  close(finalValue(r, "robot.t_navBrake"), 1.8333, 1e-3, "navigation braking starts");
+  assert.equal(finalValue(r, "robot.t_safetyTrip"), NEVER, "safety layer never trips");
+  assert.equal(finalValue(r, "impactSpeed"), 0);
+});
+
+test("with a navigation fault, the safety layer alone stops the robot short of the person", () => {
+  // Navigation never sees the person. The robot holds 1.5 m/s until the gap
+  // is P = 0.8 m (x = 5.2 m, t = 3.4667 s), then after t_s = 0.1 s brakes at
+  // 2 m/s^2: 0.15 + 1.5^2 / 4 = 0.7125 m more, stopping 0.0875 m short.
+  const r = run(twoLayer, { personDistance: 6, robotSpeed: 1.5, "robot.navFault": 1 });
+  close(stoppingFacts(r, "robot.").stoppingDistance, 5.9125, 1e-3, "stopping distance");
+  close(finalValue(r, "robot.t_safetyTrip"), 3.4667, 1e-3, "safety trip");
+  assert.equal(finalValue(r, "robot.t_navBrake"), NEVER, "navigation never brakes");
+  close(finalValue(r, "gap"), 0.0875, 1e-3, "final gap");
+  assert.equal(finalValue(r, "impactSpeed"), 0);
+});
+
+test("the safety layer's protection depends on speed: too fast for the protective field and it reaches the person", () => {
+  // As above at 2 m/s: after the trip it needs 0.2 + 4 / 4 = 1.2 m, more than
+  // the 0.8 m field. Braking starts 0.6 m from the person:
+  // v^2 = 4 - 2 * 2 * 0.6 = 1.6, E = 0.5 * 600 * 1.6 = 480 J.
+  const r = run(twoLayer, { personDistance: 6, robotSpeed: 2, "robot.navFault": 1 });
+  close(finalValue(r, "impactSpeed"), Math.sqrt(1.6), 1e-3, "impact speed");
+  close(finalValue(r, "impactEnergy"), 480, 1, "impact energy");
+});
+
+test("a person stepping out too close for navigation: navigation brakes, then the safety layer takes over", () => {
+  // At t = 1 s the person steps out 1.5 m ahead of the robot (1.5 m/s).
+  // Navigation needs 1.5^2 / (2 * 0.5) = 2.25 m/s^2 > a_navMax, so it brakes
+  // at once at 1 m/s^2. That isn't enough: the gap reaches P = 0.8 m after
+  // 0.7 m, with v1 = sqrt(2.25 - 1.4). Navigation keeps braking at 1 m/s^2
+  // for t_s = 0.1 s, then the safety layer brakes at 2 m/s^2.
+  const v1 = Math.sqrt(2.25 - 1.4);
+  const tTrip = 1 + (1.5 - v1) / 1;
+  const v2 = v1 - 0.1;
+  const travelled = 0.7 + (v1 * 0.1 - 0.5 * 0.01) + (v2 * v2) / 4;
+  const r = run(stepsOut);
+  close(finalValue(r, "robot.t_navBrake"), 1.0, 1e-3, "navigation braking starts");
+  close(finalValue(r, "robot.t_safetyTrip"), tTrip, 1e-3, "safety trip");
+  close(finalValue(r, "gap"), 1.5 - travelled, 1e-3, "final gap");
+  close(stoppingFacts(r, "robot.").stoppingTime, tTrip + 0.1 + v2 / 2, 5e-3, "stopping time");
+  assert.equal(finalValue(r, "impactSpeed"), 0);
+});
+
+test("a person stepping out, with a navigation fault: the safety layer alone copes", () => {
+  // The robot holds 1.5 m/s until the gap is 0.8 m (t = 1 + 0.7 / 1.5),
+  // then needs 0.7125 m: it stops 1.5 - 0.7 - 0.7125 = 0.0875 m short.
+  const r = run(stepsOut, { "robot.navFault": 1 });
+  close(finalValue(r, "robot.t_safetyTrip"), 1 + 0.7 / 1.5, 1e-3, "safety trip");
+  close(finalValue(r, "gap"), 0.0875, 1e-3, "final gap");
+  assert.equal(finalValue(r, "impactSpeed"), 0);
+});
+
+test("the simple robot in the step-out scenario detects the person the moment they step out", () => {
+  // Within its 5 m range at once: 0.3 s at 1.5 m/s, then 1.5^2 / 4 braking,
+  // 1.0125 m in all, stopping 0.4875 m short at t = 1 + 0.3 + 0.75.
+  const r = run({ robot: "ExampleRobots.SimpleAMR", scenario: "ExampleScenarios.PersonStepsOut" });
+  close(finalValue(r, "robot.t_detect"), 1.0, 1e-3, "detection time");
+  close(finalValue(r, "gap"), 0.4875, 1e-3, "final gap");
+  close(stoppingFacts(r, "robot.").stoppingTime, 2.05, 5e-3, "stopping time");
+});
+
+test("a Boolean parameter is reported as Boolean, so the page can offer a checkbox", () => {
+  const { source, model } = composeStudy(library, twoLayer);
+  const params = parseParameters(rumoca.model_parameter_metadata(source, model));
+  const fault = params.find((p) => p.name === "robot.navFault");
+  assert.equal(fault?.boolean, true);
+  assert.equal(fault?.defaultValue, 0);
+  assert.equal(params.find((p) => p.name === "robot.a_nav")?.boolean, false);
+});

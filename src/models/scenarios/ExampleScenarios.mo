@@ -27,4 +27,34 @@ package ExampleScenarios "Example scenario models"
       terminate("the robot has stopped");
     end when;
   end PersonAhead;
+
+  model PersonStepsOut
+    "A person steps suddenly into the robot's path, from behind a shelf. Can the robot cope with the surprise?"
+    // Like vehicle test protocols, the robot travels at a steady speed before
+    // the event: nothing is in its path until the person steps out, so it
+    // holds its starting speed until then.
+    replaceable model RobotModel = RiskLab.Interfaces.MobileRobot "The robot under test";
+    parameter Real robotSpeed(unit = "m/s", min = 0) = 1.5 "Robot's speed at the start";
+    parameter Real stepOutTime(unit = "s", min = 0) = 1.0 "When the person steps out";
+    parameter Real stepOutGap(unit = "m", min = 0) = 1.5
+      "How far ahead of the robot the person steps out";
+    final parameter Real personAt(unit = "m") = robotSpeed * stepOutTime + stepOutGap
+      "Where the person stands, along the robot's path";
+    RobotModel robot(final v0 = robotSpeed);
+    Real gap(unit = "m") "Distance from the robot to the person (1e6 before they step out)";
+    discrete Real impactSpeed(unit = "m/s", start = 0, fixed = true)
+      "Robot's speed on reaching the person (0 if it stops short)";
+    discrete Real impactEnergy(unit = "J", start = 0, fixed = true)
+      "Robot's kinetic energy on reaching the person (0 if it stops short)";
+  equation
+    gap = if time >= stepOutTime then personAt - robot.x else 1e6;
+    robot.obstacleDistance = gap;
+    when gap <= 0 then
+      impactSpeed = robot.v;
+      impactEnergy = 0.5 * robot.m * robot.v ^ 2;
+    end when;
+    when robot.v <= 0 then
+      terminate("the robot has stopped");
+    end when;
+  end PersonStepsOut;
 end ExampleScenarios;

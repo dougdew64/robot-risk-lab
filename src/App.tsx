@@ -39,6 +39,9 @@ type Result =
       stoppingDistance: number;
       stoppingTime: number;
       impact: { speed: number; energy: number } | null;
+      finalGap: number | null;
+      navBrakeTime: number | null;
+      safetyTripTime: number | null;
     };
 
 /** "m/s2" → "m/s²", for display. */
@@ -90,11 +93,20 @@ export default function App() {
         }
         try {
           const run = parseSimulation(message.outcome.raw);
-          const impactSpeed = "impactSpeed" in run.series ? finalValue(run, "impactSpeed") : 0;
+          // Outcomes the example scenarios and robots record, read when present.
+          const read = (name: string) => (name in run.series ? finalValue(run, name) : null);
+          const when = (name: string) => {
+            const t = read(name);
+            return t != null && t < 1e8 ? t : null; // 1e9 means "never"
+          };
+          const impactSpeed = read("impactSpeed") ?? 0;
           setResult({
             kind: "done",
             ...stoppingFacts(run, "robot."),
-            impact: impactSpeed > 0 ? { speed: impactSpeed, energy: finalValue(run, "impactEnergy") } : null,
+            impact: impactSpeed > 0 ? { speed: impactSpeed, energy: read("impactEnergy") ?? 0 } : null,
+            finalGap: read("gap"),
+            navBrakeTime: when("robot.t_navBrake"),
+            safetyTripTime: when("robot.t_safetyTrip"),
           });
         } catch (error) {
           setResult({ kind: "error", message: String(error) });
@@ -139,23 +151,34 @@ export default function App() {
   }
 
   const muted = { color: "#666", fontSize: "0.9em" };
-  const row = { display: "flex", justifyContent: "space-between", gap: "1rem", margin: "0.4rem 0" };
+  const row = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", margin: "0.4rem 0" };
 
   function fields(group: ParameterInfo[]) {
-    return group.map((p) => (
-      <label key={p.name} style={row}>
-        <span>{label(p)}</span>
-        <input
-          type="number"
-          step="any"
-          min={p.min ?? undefined}
-          max={p.max ?? undefined}
-          value={values[p.name] ?? ""}
-          onChange={(e) => setValues({ ...values, [p.name]: e.target.valueAsNumber })}
-          style={{ width: "7rem" }}
-        />
-      </label>
-    ));
+    return group.map((p) =>
+      p.boolean ? (
+        <label key={p.name} style={row}>
+          <span>{label(p)}</span>
+          <input
+            type="checkbox"
+            checked={values[p.name] === 1}
+            onChange={(e) => setValues({ ...values, [p.name]: e.target.checked ? 1 : 0 })}
+          />
+        </label>
+      ) : (
+        <label key={p.name} style={row}>
+          <span>{label(p)}</span>
+          <input
+            type="number"
+            step="any"
+            min={p.min ?? undefined}
+            max={p.max ?? undefined}
+            value={values[p.name] ?? ""}
+            onChange={(e) => setValues({ ...values, [p.name]: e.target.valueAsNumber })}
+            style={{ width: "7rem" }}
+          />
+        </label>
+      ),
+    );
   }
 
   const scenarioParams = parameters?.filter((p) => !p.name.startsWith("robot.")) ?? [];
@@ -168,7 +191,8 @@ export default function App() {
         Physics-based risk analysis for robot insurance. Robots are new enough that there are few past insurance
         claims to learn from, so this project simulates what happens when something goes wrong. Robot models,
         written by robot makers, are placed into scenario models, written by insurers as a test suite, and
-        simulated together.
+        simulated together. The focus is autonomy: robots that make their own decisions, with a
+        safety layer to catch the decisions that go wrong.
       </p>
       <p>
         <a href="./docs/architecture.html">How it works: a guided tour</a> ·{" "}
@@ -229,7 +253,19 @@ export default function App() {
               <b>{result.impact.energy.toFixed(0)} J</b> of kinetic energy.
             </p>
           ) : (
-            <p>Stops before reaching the person.</p>
+            <p>
+              Stops before reaching the person
+              {result.finalGap != null && <>, <b>{result.finalGap.toFixed(2)} m</b> short</>}.
+            </p>
+          )}
+          {result.navBrakeTime != null && (
+            <p>Navigation began braking at {result.navBrakeTime.toFixed(2)} s.</p>
+          )}
+          {result.safetyTripTime != null && (
+            <p>
+              The safety layer's protective field was violated at {result.safetyTripTime.toFixed(2)} s, and the
+              safety layer took over braking.
+            </p>
           )}
           <p style={muted}>
             One deterministic run with the values above. A risk estimate would sweep these inputs over their

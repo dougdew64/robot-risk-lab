@@ -2,8 +2,8 @@
 
 **Physics-based risk analysis for robot insurance.**
 
-- **[▶ Try the live demo](https://dougdew64.github.io/robot-risk-lab/)**: simulate a robot's
-  emergency stop in your browser. Nothing to install.
+- **[▶ Try the live demo](https://dougdew64.github.io/robot-risk-lab/)**: put a robot into a
+  scenario and simulate it in your browser. Nothing to install.
 - **[How it works](https://dougdew64.github.io/robot-risk-lab/docs/architecture.html)**: a guided
   tour of the project and the technologies it uses.
 
@@ -17,6 +17,26 @@ It runs [Rumoca](https://github.com/CogniPilot/rumoca), an open-source Modelica 
 simulator written in Rust, **in the browser** through its published WebAssembly package
 [`@cognipilot/rumoca`](https://www.npmjs.com/package/@cognipilot/rumoca). Models are written in
 [Modelica](https://modelica.org/), the equation-based language for physical systems.
+
+## Focus: autonomy
+
+This project focuses on **autonomous** robots, because autonomy adds an entirely new dimension to
+risk analysis. How bad an accident is remains mostly physics, but how often accidents happen comes
+to depend on the robot's own decisions. And those decisions are software, which:
+
+- changes with every update, so an assessment of one version may not hold for the next;
+- is shared by every robot running it, so one flaw can cause many losses at once across a fleet;
+- tends to fail in rare situations nobody anticipated, so testing means searching for failures, not
+  just sampling typical cases;
+- acts on uncertain perception, and interacts with people who react to it in turn.
+
+Mobile robots typically pair "smart" navigation with a separate, safety-rated layer that stops the
+robot whatever the navigation decides. A trustworthy safety layer limits how bad things can get,
+which makes that arrangement central to the risk analysis of autonomy.
+
+[`docs/autonomy.md`](docs/autonomy.md) discusses all of this in full, with the precedents from
+automated driving and mobile robotics that the project learns from, and what the project's first
+autonomy example shows.
 
 ## What it is being built to do
 
@@ -69,25 +89,38 @@ practices and standards as much as possible, rather than invent its own. In part
   scenarios separately from the vehicles tested in them, for simulation-based testing of automated
   driving.
 - **Robot safety standards** supply acceptance criteria: for example **ISO/TS 15066**'s force and
-  pressure limits for collaborative robots, and the **ANSI/A3 R15.08** series for industrial
-  mobile robots.
+  pressure limits for collaborative robots, and the **ANSI/A3 R15.08** series and **ISO 3691-4**
+  for industrial mobile robots and driverless trucks.
+- **Safety of autonomous systems**, from automated driving: the operational design domain (ODD),
+  **ISO 21448** (safety of the intended functionality), and **UL 4600** (safety cases for
+  autonomous products). Insurers have also begun analyzing autonomy directly, as in Swiss Re's
+  study, with Waymo, of claims involving driverless vehicles. See
+  [`docs/autonomy.md`](docs/autonomy.md).
 
 The open design questions, and the precedent each one draws on, are tracked in
 [`docs/design-questions.md`](docs/design-questions.md).
 
 ## Status today
 
-**An early scaffold.** The robot/scenario split exists, with one example of each:
+**An early scaffold.** The robot/scenario split exists, with two examples of each:
 
 - [`src/models/RiskLab.mo`](src/models/RiskLab.mo) — the shared interface, version 0.1: a mobile
   robot moving along a straight path.
-- [`src/models/robots/ExampleRobots.mo`](src/models/robots/ExampleRobots.mo) — an example robot,
-  standing in for a vendor's model: it detects an obstacle within its sensor range, waits out its
-  reaction delay, then brakes at constant deceleration.
-- [`src/models/scenarios/ExampleScenarios.mo`](src/models/scenarios/ExampleScenarios.mo) — an
-  example scenario, standing in for an insurer's test: a person stands in the robot's path. It
-  records the robot's speed and energy if it reaches the person, and ends the run once the robot
-  has stopped.
+- [`src/models/robots/ExampleRobots.mo`](src/models/robots/ExampleRobots.mo) — example robots,
+  standing in for vendors' models:
+  - `SimpleAMR` detects an obstacle within its sensor range, waits out its reaction delay, then
+    brakes at constant deceleration.
+  - `TwoLayerAMR` has **navigation** that plans a gentle stop short of obstacles, and a separate
+    **safety layer** whose protective field forces a stop. A navigation perception fault can be
+    injected, to see what the safety layer does on its own.
+- [`src/models/scenarios/ExampleScenarios.mo`](src/models/scenarios/ExampleScenarios.mo) — example
+  scenarios, standing in for an insurer's tests:
+  - `PersonAhead`: a person stands in the robot's path.
+  - `PersonStepsOut`: a person steps suddenly into the path, closer than navigation can comfortably
+    handle.
+
+  Each records the robot's speed and energy if it reaches the person, and ends the run once the
+  robot has stopped.
 - [`src/study.js`](src/study.js) composes a **study**, one robot placed into one scenario, as a
   two-line Modelica model generated on demand.
 - The page lets you choose a robot and a scenario, builds its form from the parameters those models
@@ -96,10 +129,10 @@ The open design questions, and the precedent each one draws on, are tracked in
 - [`src/models/EmergencyStop.mo`](src/models/EmergencyStop.mo) is the original single,
   self-contained model, kept as the simplest teaching example.
 
-**What is verified, and how.** `npm test` runs EmergencyStop and the example study through the
-same WebAssembly package in Node. It checks stopping distance, stopping time, detection time and
-impact speed and energy against closed-form answers, with robot and scenario parameters overridden,
-and runs every robot in the catalog in every scenario. `npm run test:browser` builds the page,
+**What is verified, and how.** `npm test` runs EmergencyStop and the example studies through the
+same WebAssembly package in Node. It checks stopping distance, stopping time, detection time, when
+each layer acted, and impact speed and energy against closed-form answers, with robot and scenario
+parameters overridden and faults injected, and runs every robot in the catalog in every scenario. `npm run test:browser` builds the page,
 serves the production bundle, and drives it in Firefox and Chromium with Playwright: it chooses
 inputs, clicks Simulate, and checks the reported results against the same closed forms.
 

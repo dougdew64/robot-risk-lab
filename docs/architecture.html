@@ -97,7 +97,7 @@ the example.</p>
         <li><a href="#react">React</a></li>
         <li><a href="#workers">Web Workers</a></li>
         <li><a href="#wasm">WebAssembly and Rumoca</a></li>
-        <li><a href="#modelica">Modelica</a>, including <a href="#split">robots and scenarios</a></li>
+        <li><a href="#modelica">Modelica</a>, including <a href="#split">robots and scenarios</a> and <a href="#two-layer">an autonomous robot</a></li>
         <li><a href="#node">Node.js and npm</a></li>
         <li><a href="#vite">Vite</a></li>
         <li><a href="#tests">The tests: <code>node:test</code> and Playwright</a></li>
@@ -148,8 +148,14 @@ insurance product. The project learns from precedents such as IIHS, the insurer-
 crash-tests cars. The open design questions are tracked in
 <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>.</p>
 
-<p><strong>Today</strong> the split works, with one example of each: an example robot and an example
-scenario, combined into a <em>study</em> and run by a page that runs it once with values you choose.
+<p>The project focuses on <strong>autonomous</strong> robots. Autonomy adds a new dimension to risk:
+how often accidents happen comes to depend on the robot's own decisions, made by software that
+changes with updates and is shared across whole fleets.
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/autonomy.md"><code>docs/autonomy.md</code></a> discusses this in full.</p>
+
+<p><strong>Today</strong> the split works, with two examples of each, one of them a robot with
+navigation plus a separate safety layer (<a href="#two-layer">section 5.7</a>). A robot and a
+scenario are combined into a <em>study</em>, and the page runs it once with values you choose.
 There are no real contributed models and no sweeps yet. The project also keeps
 <code>EmergencyStop.mo</code>, the original single, self-contained model. This guide uses it to
 introduce Modelica, because it's small enough to understand completely, then shows how the same
@@ -235,6 +241,7 @@ models and sweep logic are added.</p>
   <tr><td colspan="3"><strong>Documentation</strong></td></tr>
   <tr><td><code>README.md</code></td><td>Markdown</td><td>The repository's front page on GitHub.</td></tr>
   <tr><td><code>docs/architecture.html</code></td><td>HTML</td><td>This guide.</td></tr>
+  <tr><td><code>docs/autonomy.md</code></td><td>Markdown</td><td>Why autonomy adds a new dimension to risk, the precedents, and what the two-layer robot example shows.</td></tr>
   <tr><td><code>docs/design-questions.md</code></td><td>Markdown</td><td>The open design questions about robots and scenarios, and what each step has decided.</td></tr>
   <tr><td colspan="3"><strong>Configuration</strong></td></tr>
   <tr><td><code>package.json</code></td><td>JSON</td><td>The project's name, its dependencies and its commands (<code>npm test</code>, <code>npm run dev</code>, …).</td></tr>
@@ -433,7 +440,9 @@ answers:</p>
   reaches zero, and reads off the distance and time at that moment. It works for any robot, because
   every robot provides <code>x</code> and <code>v</code> through the shared interface.</li>
   <li><code>finalValue(run, "impactSpeed")</code> reads an outcome the scenario recorded: the
-  robot's speed when it reached the person, or 0 if it stopped short.</li>
+  robot's speed when it reached the person, or 0 if it stopped short. In the same way the page reads
+  the final <code>gap</code> and, for the two-layer robot, when navigation began braking and when the
+  safety layer tripped.</li>
 </ul>
 </li>
 
@@ -587,7 +596,7 @@ function calls, and anything in <code>{ }</code> is a JavaScript expression. Thi
 <p>The form's inputs aren't written out one by one. The page doesn't know in advance which
 parameters a model has, so a function called <code>fields</code> loops over the parameter list with
 <code>.map(...)</code> and makes one <code>&lt;label&gt;</code> and <code>&lt;input&gt;</code> for
-each.</p>
+each: a checkbox for a yes/no (Boolean) parameter, a number box for the rest.</p>
 
 <p><strong>State</strong> is data that, when changed, makes React redraw. You create it with
 <code>useState</code>, which gives you the current value and a function to change it:</p>
@@ -877,6 +886,41 @@ placed in any scenario that uses it: an insurer's whole test suite can be run ag
 submitted to it. The test <code>tests/study.test.mjs</code> does exactly that with the catalog,
 running every robot in every scenario.</p>
 </div>
+
+<h3 id="two-layer">An autonomous robot: navigation plus a safety layer</h3>
+
+<p>Autonomous mobile robots typically have two layers. <strong>Navigation</strong> is the "smart"
+software that decides how to move. It isn't safety-rated, and its perception can fail. A separate
+<strong>safety layer</strong>, such as a safety laser scanner's protective field, stops the robot
+whatever navigation decides. <code>ExampleRobots.TwoLayerAMR</code> models both, and the scenario
+<code>PersonStepsOut</code> tests it with a person stepping suddenly into its path.</p>
+<p class="file">src/models/robots/ExampleRobots.mo (abridged)</p>
+<pre><code>parameter Boolean navFault = false "Navigation: inject a perception fault, ...";
+...
+der(v) = if v &lt;= 0 then 0
+         elseif time &gt;= t_safetyTrip + t_react then -a_brake               <span class="c">// safety layer overrides</span>
+         elseif time &gt;= t_navBrake then -min(max(a_req, a_nav), a_navMax)  <span class="c">// navigation brakes</span>
+         else 0;                                                         <span class="c">// cruise</span></code></pre>
+<ul>
+  <li><strong><code>parameter Boolean</code></strong> is a yes/no parameter. Here it injects a
+  fault: navigation never sees the obstacle, so you can test what the safety layer does alone.
+  Deliberately injecting faults is standard practice in functional safety. The page shows it as a
+  checkbox, and Rumoca takes it as <code>1</code> or <code>0</code>.</li>
+  <li><strong><code>if ... elseif ... else</code></strong> picks the first branch whose condition is
+  true, so the order is the priority: the safety layer comes before navigation.</li>
+  <li><strong><code>min(max(a_req, a_nav), a_navMax)</code></strong>: navigation brakes at the
+  deceleration needed to stop at its standoff distance, but never more gently than
+  <code>a_nav</code>, and never harder than <code>a_navMax</code>. The "never more gently" floor
+  fixed a real bug in the first version: tiny numerical errors near the end of the stop made the
+  required deceleration shrink toward zero, and the robot crept forward forever without stopping.
+  Real controllers need the same kind of floor.</li>
+</ul>
+<p>Try it in the demo: choose "person steps out suddenly" and "navigation plus safety layer", then
+tick the fault checkbox. The safety layer alone stops the robot 0.09 m short. Raise the robot's speed
+to 2 m/s and it no longer does. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/autonomy.md"><code>docs/autonomy.md</code></a> explains what those
+results mean for risk.</p>
+
+<h3>Same answers, new behaviour</h3>
 
 <p>With the default values, the study gives exactly the same answers as EmergencyStop (1.60 m, 1.30 s,
 1.55 m/s, 1680 J), because the person is within sensor range from the start. The split adds something
@@ -1355,6 +1399,8 @@ after a push.</p>
   own machines when you push code.</dd>
   <dt>GitHub Pages</dt><dd>GitHub's free hosting for static websites. It hosts this project's demo and
   guide.</dd>
+  <dt>Fault injection</dt><dd>Deliberately making part of a system fail, to check how the rest
+  responds. The two-layer robot's <code>navFault</code> does this.</dd>
   <dt>Glue code</dt><dd>JavaScript, generated alongside a <code>.wasm</code> file, that loads it and
   makes its functions callable from JavaScript.</dd>
   <dt>gzip</dt><dd>A standard compression method. GitHub Pages compresses the simulator from 38 MB
@@ -1369,6 +1415,8 @@ after a push.</p>
   <code>**bold**</code>, <code>[link](url)</code>.</dd>
   <dt>Module</dt><dd>A JavaScript file with its own scope that shares values via
   <code>export</code>/<code>import</code>.</dd>
+  <dt>Operational design domain (ODD)</dt><dd>The conditions an autonomous system is designed to
+  work in. A term from automated driving.</dd>
   <dt>Oracle (testing)</dt><dd>An independent source of the right answer, which a test compares
   against. Here, the exact formulas.</dd>
   <dt>Override</dt><dd>A value that replaces a Modelica parameter's default for one run.</dd>
@@ -1386,6 +1434,8 @@ after a push.</p>
   <dt>Remote (git)</dt><dd>Another copy of the repository, such as the one on GitHub, named
   <code>origin</code>.</dd>
   <dt>Repository (repo)</dt><dd>A project folder together with its whole git history.</dd>
+  <dt>Safety layer</dt><dd>A simple, safety-rated part of a robot, such as a laser scanner's
+  protective field, that stops it whatever its navigation software decides.</dd>
   <dt>Scenario model</dt><dd>A situation a robot is tested in, written by an insurer as part of a
   test suite. It measures the outcomes.</dd>
   <dt>Static site</dt><dd>A website made only of files, with no program running on the server.</dd>
@@ -1428,6 +1478,10 @@ like.</p>
   shorter <code>t_react</code>, and add it to <code>CATALOG.robots</code> in <code>study.js</code>.
   Run <code>npm test</code> (the "every robot in every scenario" test now includes it), then choose it
   in the page's Robot list.</li>
+  <li><strong>Autonomy.</strong> In the demo, choose "person steps out suddenly" and "navigation plus
+  safety layer", tick the fault checkbox, and set the robot's speed to 2 m/s. The robot reaches the
+  person. Now lengthen the protective field until it stops in time again. Real safety scanners switch
+  to longer fields at higher speeds for exactly this reason.</li>
   <li><strong>Workers.</strong> Open your browser's developer tools (F12), go to the Network tab, and
   reload. Find the 38 MB <code>.wasm</code> request, and notice it starts only after the worker
   starts.</li>

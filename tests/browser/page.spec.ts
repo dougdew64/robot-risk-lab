@@ -24,7 +24,9 @@ test("a person beyond the stopping distance is never reached", async ({ page }) 
   await page.getByRole("button", { name: "Simulate" }).click();
 
   await expect(page.getByText("Stops after")).toHaveText("Stops after 1.60 m in 1.30 s.");
-  await expect(page.getByText("Stops before reaching the person.")).toBeVisible();
+  await expect(page.getByText("Stops before reaching the person")).toHaveText(
+    "Stops before reaching the person, 0.40 m short.",
+  );
 });
 
 test("a changed input reaches the simulation", async ({ page }) => {
@@ -76,4 +78,38 @@ test("a person beyond sensor range is detected only once in range", async ({ pag
   await expect(page.getByText("Reaches the person")).toHaveText(
     "Reaches the person at 0.63 m/s, carrying 280 J of kinetic energy.",
   );
+});
+
+test("the two-layer robot: navigation brakes, then the safety layer takes over when a person steps out", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Scenario" }).selectOption("ExampleScenarios.PersonStepsOut");
+  await page.getByRole("combobox", { name: "Robot" }).selectOption("ExampleRobots.TwoLayerAMR");
+  // The form now shows the step-out scenario's and the two-layer robot's parameters.
+  await expect(page.getByLabel("How far ahead of the robot the person steps out (m)")).toHaveValue("1.5");
+  await expect(page.getByLabel("Safety: protective field length (m)")).toHaveValue("0.8");
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  // Closed form in tests/study.test.mjs: safety trip at 1 + 1.5 - sqrt(0.85) = 1.58 s.
+  await expect(page.getByText("Navigation began braking")).toHaveText("Navigation began braking at 1.00 s.");
+  await expect(page.getByText("protective field was violated")).toContainText("at 1.58 s");
+  await expect(page.getByText("Stops before reaching the person")).toHaveText(
+    "Stops before reaching the person, 0.54 m short.",
+  );
+});
+
+test("a navigation fault, injected with a checkbox: only the safety layer acts", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "Scenario" }).selectOption("ExampleScenarios.PersonStepsOut");
+  await page.getByRole("combobox", { name: "Robot" }).selectOption("ExampleRobots.TwoLayerAMR");
+  const fault = page.getByLabel("Navigation: inject a perception fault");
+  await expect(fault).not.toBeChecked();
+  await fault.check();
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  // Safety trip at 1 + 0.7 / 1.5 = 1.47 s; stops 0.0875 m short.
+  await expect(page.getByText("protective field was violated")).toContainText("at 1.47 s");
+  await expect(page.getByText("Stops before reaching the person")).toHaveText(
+    "Stops before reaching the person, 0.09 m short.",
+  );
+  await expect(page.getByText("Navigation began braking")).toHaveCount(0);
 });

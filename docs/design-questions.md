@@ -3,17 +3,20 @@
 Robot models (contributed by robot vendors) and scenario models (contributed by insurers, as a
 risk-analysis test suite) are separate but combined for simulation. That raises six questions. This
 file records, for each one, what the project does today, which precedents to learn from, and what is
-still open. Decisions marked **provisional** were made to get the first step working and are
-expected to change.
+still open. Decisions marked **provisional** were made to get the first steps working and are
+expected to change. The project's focus on autonomy ([`autonomy.md`](autonomy.md)) bears on every
+question; each section notes how.
 
-## Step 1: what exists
+## What exists
 
 - [`src/models/RiskLab.mo`](../src/models/RiskLab.mo): the shared interface,
   `RiskLab.Interfaces.MobileRobot`, version 0.1.
-- [`src/models/robots/ExampleRobots.mo`](../src/models/robots/ExampleRobots.mo): one example robot,
-  `ExampleRobots.SimpleAMR`.
-- [`src/models/scenarios/ExampleScenarios.mo`](../src/models/scenarios/ExampleScenarios.mo): one
-  example scenario, `ExampleScenarios.PersonAhead`.
+- [`src/models/robots/ExampleRobots.mo`](../src/models/robots/ExampleRobots.mo): two example
+  robots. `SimpleAMR` brakes once an obstacle is within sensor range. `TwoLayerAMR` has navigation
+  plus a separate safety layer, and a navigation fault can be injected.
+- [`src/models/scenarios/ExampleScenarios.mo`](../src/models/scenarios/ExampleScenarios.mo): two
+  example scenarios. In `PersonAhead`, a person stands in the robot's path. In `PersonStepsOut`, a
+  person steps suddenly into it.
 - [`src/study.js`](../src/study.js): composes a study as
   `model Study extends <scenario>(redeclare model RobotModel = <robot>); end Study;`.
 
@@ -50,6 +53,11 @@ OpenSCENARIO, for how a scenario describes a world without describing the vehicl
 - The convention that every scenario names its slot `RobotModel` is part of the contract, but is
   written down only here.
 
+**Autonomy.** Today a robot senses only the distance to the nearest obstacle, and perception is
+modelled inside the robot (the navigation fault is a robot parameter). Autonomy needs richer
+perception inputs, scenarios with agents that respond to the robot, and perhaps a way for a
+scenario or test protocol to require a fault: "run this test with navigation failed".
+
 ## 2. Who owns the harm calculation?
 
 **Today (provisional).** The scenario. `PersonAhead` records `impactSpeed` and `impactEnergy` when
@@ -65,7 +73,12 @@ measures the outcomes. ISO/TS 15066's force and pressure limits as acceptance cr
   the robot's contact stiffness and geometry. Should the interface carry those?
 - Should harm calculations live in each scenario, or in a shared library that all scenarios use?
 - How a scenario declares its outcomes, so the page and sweeps can find them without
-  scenario-specific code. Today the page looks for `impactSpeed` by name.
+  scenario-specific code. Today the page looks for `impactSpeed`, `gap`, `robot.t_navBrake` and
+  `robot.t_safetyTrip` by name.
+
+**Autonomy.** For autonomous robots, how often the robot gets close to harm matters as much as the
+harm itself. Each safety-layer stop is a near miss that navigation didn't prevent, so near misses
+are an outcome worth measuring, not just contacts.
 
 ## 3. Who states which uncertainties?
 
@@ -87,6 +100,11 @@ No ranges or distributions exist yet, and there are no sweeps.
   they go? `robotSpeed` is a scenario parameter today, but it's arguably the operator's speed limit.
 - Distributions (uniform, normal, from data) versus plain ranges.
 
+**Autonomy.** The two-layer example shows operator settings matter directly: the same protective
+field that stops the robot in time at 1.5 m/s fails at 2 m/s. Faults also become sweep dimensions
+(navigation working or failed), and sweeps should search for the worst cases, not only sample
+typical ones, because autonomy tends to fail in rare situations.
+
 ## 4. Trust and model credibility
 
 A vendor's model of its own robot may be optimistic.
@@ -102,6 +120,10 @@ physical tests. Established practice for credibility of computational models.
   relies on it.
 - How a study reports credibility alongside its results.
 
+**Autonomy.** UL 4600's *safety case* is a precedent for structuring that evidence. Results must
+also record the version of the robot's software, because an update can change the risk without any
+physical change.
+
 ## 5. Intellectual property and black-box models
 
 **Today.** All models are Modelica source, readable by anyone.
@@ -113,6 +135,11 @@ FMI models has not been checked.
 **Open.**
 - Will vendors need to supply black-box robot models?
 - Should parts of an insurer's test suite stay private, so robots can't be tuned to pass it?
+
+**Autonomy.** The robot's decision-making is likely the part vendors most want to keep private, and
+it may not be expressible as Modelica equations at all (a learned neural network, for example). The
+options run from simplified behavioural models in Modelica, through compiled FMI models, to running
+the robot's real software in the loop.
 
 ## 6. How contributions are organized
 
@@ -132,3 +159,6 @@ themselves.
   support the standard layout, but that hasn't been tried.
 - Versioning each contributor's package, and recording which versions a study used.
 - Whether the catalog should be discovered from the models rather than listed by hand.
+
+**Autonomy.** Each robot model's version should identify the version of the autonomy software it
+represents, so results can be tied to a software release.
