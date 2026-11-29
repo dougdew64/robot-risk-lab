@@ -234,20 +234,66 @@ sample typical ones, because autonomy tends to fail in rare situations.
 
 A vendor's model of its own robot may be optimistic.
 
+**Status: decided, not yet implemented.** The decisions below were made on 2026-11-29. They build
+on what exists (models, assessment, study plans) without changing it, so implementing them can wait.
+
 **Today.** Nothing beyond the project's own tests, which check that the simulation is computed
 correctly, not that a model matches a real robot.
 
-**Precedents to study.** How IIHS and Euro NCAP handle manufacturer-supplied data versus their own
-physical tests. Established practice for credibility of computational models.
+**Precedents.**
+- **ASME V&V 40** (credibility of computational models, relied on by the FDA for medical devices)
+  is *risk-informed*: the evidence a model needs depends on how much the model influences a decision
+  and the consequence of a wrong decision, for a stated question and *context of use*. It covers
+  physics models, not AI statistical models.
+- **NASA-STD-7009B** (2024) has a *Credibility Assessment Scale* with eight factors: verification,
+  validation, input pedigree, results uncertainty, results robustness, use history, management of
+  the model, and the people involved. Its purpose is to convey credibility to decision-makers.
+- **Euro NCAP's virtual testing** accepts manufacturers' own simulation results. Manufacturers
+  qualify their models against physical tests and submit a dossier; Euro NCAP picks scenarios at
+  random for physical verification and compares them using defined metrics; a failed comparison
+  means the manufacturer must re-simulate. Dummy models must pass prescribed qualification
+  procedures.
+- **UL 4600** requires a *safety case* (claims, argument and evidence), checked by self-assessment
+  and then independent assessment.
+- **ASOP 56**, the US actuarial standard on modelling, covers an actuary relying on a model developed
+  by others: they must be satisfied with its integrity, disclose the reliance, and manage model risk
+  through testing, output validation, review by another professional, and governance.
+
+**Decided: five parts, each from a precedent.**
+
+1. **A dossier for each robot model** (Euro NCAP's dossier; UL 4600's safety case). The vendor
+   supplies a file beside its specifications, recording which software version the model represents,
+   the evidence that it matches the real robot (physical tests compared with predictions), and its
+   assumptions, known limitations and operational design domain.
+2. **Credibility rated on NASA-STD-7009B's eight factors**, each with a level and the evidence behind
+   it. The project will read NASA-STD-7009B (freely available from NASA) and adopt its level
+   definitions as written, adapting only what is specific to NASA.
+3. **Required credibility depends on use** (ASME V&V 40). A study plan states its context of use, such
+   as screening or pricing; higher-stakes uses require higher levels, and a study's summary flags any
+   shortfall.
+4. **Random spot checks** (Euro NCAP). From a plan, the tool picks runs reproducibly for physical
+   testing, compares the physical results with the predictions using a stated metric and tolerance,
+   and records the outcome in the dossier. A failure means the vendor must revise the model. Until real
+   robots are tested, the workflow will be demonstrated with **clearly labelled synthetic test
+   data**.
+5. **Disclosure in every result** (NASA-STD-7009; ASOP 56). Every summary states which results rely
+   on vendor-supplied models and claims, the model's credibility levels and software version, and
+   where values are placeholders.
+
+**Autonomy.** Results must record the version of the robot's software, because an update can change
+the risk without any physical change. The dossier ties a model to a software version.
 
 **Open.**
-- What evidence a robot model needs (physical test data, independent review) before an insurer
-  relies on it.
-- How a study reports credibility alongside its results.
+- The metrics and tolerances for comparing physical tests with predictions (Euro NCAP's protocols
+  define theirs; their applicability to robots is unexamined).
+- Who performs independent assessment of a dossier, and how assessors' independence is shown.
 
-**Autonomy.** UL 4600's *safety case* is a precedent for structuring that evidence. Results must
-also record the version of the robot's software, because an update can change the risk without any
-physical change.
+**Sources.** [ASME V&V 40 overview (NIBIB)](https://www.imagwiki.nibib.nih.gov/sites/default/files/asme_vv_40_model_simulation_standard.pdf);
+[NASA-STD-7009B](https://standards.nasa.gov/sites/default/files/standards/NASA/B/1/NASA-STD-7009B-Final-3-5-2024.pdf);
+[Babula et al., NASA Credibility Assessment Scale](https://ntrs.nasa.gov/api/citations/20090005963/downloads/20090005963.pdf);
+[Euro NCAP crash avoidance virtual testing protocol](https://euroncap.com/media/85832/euro-ncap-supporting-protocol-safe-driving-crash-avoidance-virtual-testing-v10.pdf);
+[Koopman, UL 4600 safety case](https://users.ece.cmu.edu/~koopman/pubs/Koopman2023_UL4600_Safety_Case.pdf);
+[ASOP No. 56](https://www.actuarialstandardsboard.org/?p=20987).
 
 ## 5. Intellectual property and black-box models
 
