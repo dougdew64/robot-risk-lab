@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot risk lab: how it works</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --fg: #1d1d1f; --muted: #5d5d66; --line: #d9d6cf;
+    --card: #ffffff; --code-bg: #f2f0ea; --accent: #2457c5; --accent-soft: #e3ebfb;
+    --warm: #b4531a; --warm-soft: #fbeadf; --green: #237a4b; --green-soft: #e0f2e7;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181b; --fg: #e8e6e1; --muted: #a2a0a8; --line: #3a3b41;
+      --card: #1f2024; --code-bg: #26272c; --accent: #84a9ff; --accent-soft: #24304a;
+      --warm: #f0a06a; --warm-soft: #3d2a1e; --green: #7fd1a1; --green-soft: #1d3327;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 820px; margin: 0 auto; padding: 2.5rem 1.25rem 5rem; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 0.4rem; }
+  h2 { font-size: 1.5rem; margin: 3.2rem 0 0.8rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+  h3 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
+  p, li { max-width: 70ch; }
+  a { color: var(--accent); }
+  .lede { font-size: 1.15rem; color: var(--muted); margin-top: 0; }
+  code { font: 0.88em/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; }
+  pre { background: var(--code-bg); padding: 0.9rem 1rem; border-radius: 8px; overflow-x: auto; line-height: 1.5; }
+  pre code { background: none; padding: 0; font-size: 0.85em; }
+  pre .c { color: var(--muted); }
+  .file { font-size: 0.85rem; color: var(--muted); margin: 1rem 0 -0.6rem; font-family: ui-monospace, Menlo, monospace; }
+  .note, .key {
+    border-left: 4px solid var(--accent); background: var(--accent-soft);
+    padding: 0.7rem 1rem; border-radius: 0 8px 8px 0; margin: 1.2rem 0;
+  }
+  .key { border-color: var(--green); background: var(--green-soft); }
+  .note p, .key p { margin: 0.3rem 0; }
+  .label { font-weight: 650; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
+  th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--line); }
+  th { font-weight: 650; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; }
+  nav.toc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 0.8rem 1.2rem; margin: 2rem 0; }
+  nav.toc ol { margin: 0.3rem 0; padding-left: 1.3rem; }
+  nav.toc li { margin: 0.15rem 0; }
+  figure { margin: 1.5rem 0; }
+  figure svg { width: 100%; height: auto; display: block; }
+  figcaption { font-size: 0.9rem; color: var(--muted); margin-top: 0.5rem; }
+  ol.steps > li { margin-bottom: 0.9rem; }
+  dl dt { font-weight: 650; margin-top: 0.9rem; }
+  dl dd { margin-left: 0; color: var(--fg); }
+  /* SVG colours follow the page theme */
+  svg text { fill: var(--fg); font-family: system-ui, sans-serif; }
+  svg .muted { fill: var(--muted); }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .frame { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+  svg .blue { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  svg .warm { fill: var(--warm-soft); stroke: var(--warm); stroke-width: 1.5; }
+  svg .green { fill: var(--green-soft); stroke: var(--green); stroke-width: 1.5; }
+  svg .wire { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+  svg .wire-blue { stroke: var(--accent); stroke-width: 2; fill: none; }
+  svg .area { fill: var(--accent-soft); }
+  svg .curve { stroke: var(--accent); stroke-width: 3; fill: none; }
+  svg .axis { stroke: var(--muted); stroke-width: 1.5; }
+  svg .guide { stroke: var(--line); stroke-width: 1; stroke-dasharray: 4 4; }
+  svg .hit { stroke: var(--warm); stroke-width: 2; stroke-dasharray: 5 3; }
+  svg .dot { fill: var(--warm); }
+  svg .arrowhead { fill: var(--muted); }
+  svg .arrowhead-blue { fill: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Robot risk lab: how it works</h1>
+<p class="lede">A guided tour of this project. It explains each technology the project uses, using this project's own code as
+the example.</p>
+
+<nav class="toc">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#what">What the project does</a></li>
+    <li><a href="#files">The files, at a glance</a></li>
+    <li><a href="#picture">The big picture</a></li>
+    <li><a href="#click">Following one click, start to finish</a></li>
+    <li><a href="#tech">The technologies, one at a time</a>
+      <ol>
+        <li><a href="#html">HTML</a></li>
+        <li><a href="#js">Modern JavaScript and modules</a></li>
+        <li><a href="#ts">TypeScript</a></li>
+        <li><a href="#react">React</a></li>
+        <li><a href="#workers">Web Workers</a></li>
+        <li><a href="#wasm">WebAssembly and Rumoca</a></li>
+        <li><a href="#modelica">Modelica</a></li>
+        <li><a href="#node">Node.js and npm</a></li>
+        <li><a href="#vite">Vite</a></li>
+        <li><a href="#tests">The tests: <code>node:test</code> and Playwright</a></li>
+      </ol>
+    </li>
+    <li><a href="#dev-vs-build">Development mode versus the production build</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+    <li><a href="#try">Things to try</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="what">1. What the project does</h2>
+
+<p>An insurer pricing a policy for robots (warehouse robots, collaborative arms, delivery robots)
+needs to estimate how often accidents happen and how bad each one is. Robots are new enough that
+there are few past claims to learn from. This project estimates the second half, how bad, from
+physics. It simulates robots in situations where something goes wrong and measures what
+happens.</p>
+
+<p>The project is planned to grow into three kinds of pieces:</p>
+<ul>
+  <li><strong>Robot models</strong>: many robots, each described in Modelica (<a href="#modelica">section
+  5.7</a>).</li>
+  <li><strong>Scenario models</strong>: environments and situations, such as a warehouse aisle or a
+  person stepping out from behind a shelf, into which robot models are placed for a safety
+  study.</li>
+  <li><strong>Sweeps</strong>: logic that runs a study many times, automatically varying the robot's
+  parameters and starting conditions across their plausible ranges, and summarizes the range of
+  outcomes.</li>
+</ul>
+
+<p><strong>Today</strong> the project has its first robot model, <code>EmergencyStop.mo</code>, and a
+page that runs it once with values you choose. There are no scenario models or sweeps yet. This doc
+uses EmergencyStop as its worked example throughout. It's small enough to understand completely,
+and the machinery that runs it (the page, the worker, Rumoca and the tests) is the same machinery
+that bigger models will use.</p>
+
+<h3>The worked example: an emergency stop</h3>
+
+<p>A warehouse robot is driving along at 2 m/s. Its sensors spot a person 1 metre ahead. It takes the
+robot 0.3 seconds to react, and then it brakes as hard as it can. Does it stop in time? If not, how
+fast is it going when it reaches the person, and how much energy does it carry?</p>
+
+<p>These are exactly the questions an insurer asks about how bad an accident would be. The project
+answers them by <em>simulating</em> the stop.</p>
+
+<figure>
+<svg viewBox="0 0 640 290" role="img" aria-labelledby="vt-title">
+  <title id="vt-title">Speed against time: flat at 2 m/s for 0.3 s, then falling in a straight line to zero at 1.3 s</title>
+  <!-- plot area: t 0..2 s maps to x 70..570 (250 px per s); v 0..2 m/s maps to y 230..70 (80 px per m/s) -->
+  <polygon class="area" points="70,230 70,70 145,70 395,230"/>
+  <line class="guide" x1="145" y1="70" x2="145" y2="230"/>
+  <line class="axis" x1="70" y1="230" x2="590" y2="230"/>
+  <line class="axis" x1="70" y1="230" x2="70" y2="50"/>
+  <polyline class="curve" points="70,70 145,70 395,230 570,230"/>
+  <!-- axis ticks and labels -->
+  <text x="70" y="252" text-anchor="middle" font-size="13" class="muted">0</text>
+  <text x="145" y="252" text-anchor="middle" font-size="13" class="muted">0.3</text>
+  <text x="320" y="252" text-anchor="middle" font-size="13" class="muted">1.0</text>
+  <text x="395" y="252" text-anchor="middle" font-size="13" class="muted">1.3</text>
+  <text x="570" y="252" text-anchor="middle" font-size="13" class="muted">2.0</text>
+  <text x="330" y="278" text-anchor="middle" font-size="14">time since the person was detected (s)</text>
+  <text x="60" y="74" text-anchor="end" font-size="13" class="muted">2</text>
+  <text x="60" y="154" text-anchor="end" font-size="13" class="muted">1</text>
+  <text x="60" y="234" text-anchor="end" font-size="13" class="muted">0</text>
+  <text x="20" y="150" font-size="14" transform="rotate(-90 20 150)" text-anchor="middle">speed (m/s)</text>
+  <!-- phase labels -->
+  <text x="107" y="58" text-anchor="middle" font-size="13">reacting</text>
+  <text x="300" y="110" font-size="13">braking at 2 m/s²</text>
+  <text x="420" y="218" font-size="13" class="muted">stopped</text>
+  <text x="185" y="200" font-size="13">shaded area = distance</text>
+  <text x="185" y="217" font-size="13">travelled = 1.6 m</text>
+</svg>
+<figcaption>The robot's speed during the stop, with the default settings. For the first 0.3 s it hasn't
+reacted yet, so its speed stays at 2 m/s. Then it slows steadily until it stops at 1.3 s. The distance
+it covers is the shaded area under the line: 0.6 m while reacting plus 1.0 m while braking.</figcaption>
+</figure>
+
+<p>This situation is simple enough that you could solve it with school physics, and that's on purpose.
+Because the exact answer is known, the project's tests can check that the simulator gets it right.
+Later, models will be too complicated to solve by hand, and the simulator will be the only way to get
+an answer.</p>
+
+<p>Today's page is built around this model. It asks for five numbers (robot mass, speed, reaction delay, braking deceleration and
+the person's distance), runs the simulation <em>inside your browser</em>, and reports the result:</p>
+
+<pre><code>Stops after 1.60 m in 1.30 s.
+Reaches the person at 1.55 m/s, carrying 1680 J of kinetic energy.</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="files">2. The files, at a glance</h2>
+
+<p>The main files as of today, grouped by job. This table will grow as robot models, scenario
+models and sweep logic are added.</p>
+
+<table>
+  <tr><th>File</th><th>Language</th><th>Its job</th></tr>
+  <tr><td colspan="3"><strong>The physics: Modelica models</strong></td></tr>
+  <tr><td><code>src/models/EmergencyStop.mo</code></td><td>Modelica</td><td>The first robot model: a robot braking to a stop, described as equations.</td></tr>
+  <tr><td colspan="3"><strong>The web page</strong></td></tr>
+  <tr><td><code>index.html</code></td><td>HTML</td><td>The empty page the browser loads first. It just points at <code>main.tsx</code>.</td></tr>
+  <tr><td><code>src/main.tsx</code></td><td>TypeScript + JSX</td><td>Starts React and puts the app on the page.</td></tr>
+  <tr><td><code>src/App.tsx</code></td><td>TypeScript + JSX</td><td>The form, the Simulate button and the results: everything you see.</td></tr>
+  <tr><td><code>src/rumoca.worker.ts</code></td><td>TypeScript</td><td>Runs the simulator in the background so the page never freezes.</td></tr>
+  <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output. <code>parseSimulation</code> works for any model; <code>stoppingFacts</code> and <code>impactAt</code> are specific to EmergencyStop. Shared by the page and the tests.</td></tr>
+  <tr><td colspan="3"><strong>The tests</strong></td></tr>
+  <tr><td><code>tests/smoke.test.mjs</code></td><td>JavaScript</td><td>Runs the model in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
+  <tr><td><code>tests/browser/page.spec.ts</code></td><td>TypeScript</td><td>Opens the real page in Firefox and Chromium, clicks Simulate and checks the text it shows.</td></tr>
+  <tr><td colspan="3"><strong>Configuration</strong></td></tr>
+  <tr><td><code>package.json</code></td><td>JSON</td><td>The project's name, its dependencies and its commands (<code>npm test</code>, <code>npm run dev</code>, …).</td></tr>
+  <tr><td><code>package-lock.json</code></td><td>JSON</td><td>The exact version of every dependency, so every install is identical. Written by npm; you don't edit it.</td></tr>
+  <tr><td><code>tsconfig.json</code></td><td>JSON</td><td>Settings for the TypeScript type checker.</td></tr>
+  <tr><td><code>vite.config.ts</code></td><td>TypeScript</td><td>Settings for Vite, the tool that serves and builds the page.</td></tr>
+  <tr><td><code>playwright.config.ts</code></td><td>TypeScript</td><td>Settings for Playwright: which browsers to test and how to start the page.</td></tr>
+</table>
+
+<p>Two folders appear when you run things, and neither is saved in git: <code>node_modules/</code>
+(the downloaded dependencies, created by <code>npm install</code>) and <code>dist/</code> (the finished
+website, created by <code>npm run build</code>).</p>
+
+<!-- ============================================================ -->
+<h2 id="picture">3. The big picture</h2>
+
+<p>When the page is open in your browser, two separate threads of work are running inside the tab. The
+<strong>main thread</strong> draws the page and responds to your clicks. The <strong>worker
+thread</strong> holds the simulator. They can't touch each other's variables; they talk only by
+sending messages.</p>
+
+<figure>
+<svg viewBox="0 0 720 400" role="img" aria-labelledby="arch-title">
+  <title id="arch-title">The browser tab holds a main thread with the React app, and a worker thread with the Rumoca simulator. They exchange messages.</title>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+    <marker id="ahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead-blue"/></marker>
+  </defs>
+
+  <!-- browser tab frame -->
+  <rect class="frame" x="10" y="30" width="700" height="290" rx="12"/>
+  <text x="24" y="22" font-size="14" class="muted">your browser tab</text>
+
+  <!-- main thread -->
+  <rect class="blue" x="30" y="50" width="330" height="250" rx="10"/>
+  <text x="45" y="75" font-size="15" font-weight="650">Main thread</text>
+  <text x="45" y="93" font-size="12.5" class="muted">draws the page, handles your clicks</text>
+
+  <rect class="box" x="50" y="108" width="290" height="34" rx="6"/>
+  <text x="62" y="130" font-size="13.5">index.html → main.tsx</text>
+  <text x="330" y="130" font-size="12" class="muted" text-anchor="end">starts React</text>
+
+  <rect class="box" x="50" y="152" width="290" height="58" rx="6"/>
+  <text x="62" y="174" font-size="13.5" font-weight="650">App.tsx</text>
+  <text x="62" y="195" font-size="12.5" class="muted">form, Simulate button, results</text>
+
+  <rect class="box" x="50" y="222" width="135" height="58" rx="6"/>
+  <text x="62" y="244" font-size="13">simulation.js</text>
+  <text x="62" y="264" font-size="12" class="muted">reads results</text>
+
+  <rect class="warm" x="195" y="222" width="145" height="58" rx="6"/>
+  <text x="207" y="244" font-size="13">a model (.mo)</text>
+  <text x="207" y="264" font-size="12" class="muted">read in as text</text>
+
+  <!-- worker thread -->
+  <rect class="green" x="440" y="50" width="250" height="250" rx="10"/>
+  <text x="455" y="75" font-size="15" font-weight="650">Worker thread</text>
+  <text x="455" y="93" font-size="12.5" class="muted">does the heavy computing</text>
+
+  <rect class="box" x="460" y="108" width="210" height="50" rx="6"/>
+  <text x="472" y="130" font-size="13.5">rumoca.worker.ts</text>
+  <text x="472" y="148" font-size="12" class="muted">receives requests, replies</text>
+
+  <rect class="box" x="460" y="178" width="210" height="102" rx="6"/>
+  <text x="472" y="200" font-size="13.5" font-weight="650">Rumoca</text>
+  <text x="472" y="219" font-size="12" class="muted">Modelica compiler + simulator,</text>
+  <text x="472" y="235" font-size="12" class="muted">written in Rust, compiled to</text>
+  <text x="472" y="251" font-size="12" class="muted">WebAssembly (a 38 MB .wasm</text>
+  <text x="472" y="267" font-size="12" class="muted">file)</text>
+  <line class="wire" x1="565" y1="158" x2="565" y2="176" marker-end="url(#ah)"/>
+
+  <!-- messages -->
+  <line class="wire-blue" x1="340" y1="168" x2="458" y2="125" marker-end="url(#ahb)"/>
+  <text x="372" y="137" font-size="12" transform="rotate(-20 372 137)">request</text>
+  <line class="wire-blue" x1="458" y1="145" x2="340" y2="190" marker-end="url(#ahb)"/>
+  <text x="378" y="196" font-size="12" transform="rotate(-20 378 196)">reply</text>
+
+  <!-- server -->
+  <rect class="box" x="140" y="345" width="440" height="44" rx="8"/>
+  <text x="360" y="365" font-size="13.5" text-anchor="middle" font-weight="650">Vite (running in Node.js on your computer)</text>
+  <text x="360" y="382" font-size="12" text-anchor="middle" class="muted">serves every file above to the browser</text>
+  <line class="wire" x1="360" y1="345" x2="360" y2="322" marker-end="url(#ah)"/>
+</svg>
+<figcaption>What's running while the page is open. The blue arrows are messages: the page sends the
+worker a request (the model's text and your parameter values), and the worker sends back the simulation
+results. Vite is the local web server you started with <code>npm run dev</code>.</figcaption>
+</figure>
+
+<p>Why split the work this way? A browser tab has only one main thread, and while it's busy, the page
+can't respond. Loading and running the 38 MB simulator takes noticeable time. Putting it on a worker
+keeps the page responsive while the simulation runs. It matters even more for the planned sweeps,
+which will run the same study many times over. <a href="#workers">Section 5.5</a> explains workers in
+more detail.</p>
+
+<p>The tests run the same code in two other settings:</p>
+<ul>
+  <li><strong>The Node.js test</strong> loads the same Rumoca file and the same
+  <code>simulation.js</code>, but with no browser and no page: just the physics.</li>
+  <li><strong>The Playwright test</strong> starts a real Firefox and a real Chromium, opens the
+  page, and clicks the button like a person would.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="click">4. Following one click, start to finish</h2>
+
+<p>The best way to understand the code is to follow what happens when you press <em>Simulate</em> on
+today's page, with the EmergencyStop model.
+Each step names the file and quotes the code that does the work.</p>
+
+<ol class="steps">
+<li>
+<p><strong>The page loads, and the worker starts.</strong> When <code>App</code> first appears on
+screen, it creates the worker. Creating it is what makes the browser download the simulator.</p>
+<p class="file">src/App.tsx</p>
+<pre><code>useEffect(() =&gt; {
+  const w = new Worker(new URL("./rumoca.worker.ts", import.meta.url), { type: "module" });
+  worker.current = w;
+  return () =&gt; w.terminate();   <span class="c">// clean-up: stop the worker if App goes away</span>
+}, []);</code></pre>
+<p>Inside the worker, the first thing that runs is <code>init()</code>, which fetches the
+<code>.wasm</code> file and gets it ready. It does this once and keeps the result:</p>
+<p class="file">src/rumoca.worker.ts</p>
+<pre><code>const ready = init();</code></pre>
+</li>
+
+<li>
+<p><strong>You type numbers.</strong> Each keystroke updates the app's <em>state</em>, a variable
+React watches. When state changes, React redraws the form so it shows the new value.</p>
+<pre><code>onChange={(e) =&gt; setParams({ ...params, [f.key]: Number(e.target.value) })}</code></pre>
+</li>
+
+<li>
+<p><strong>You click Simulate.</strong> The form's submit handler calls <code>simulate()</code>,
+which builds a request and posts it to the worker. The request contains the model's source code
+(as a string), the model's name, how long to simulate, how often to record a value, and your numbers
+as <em>overrides</em> for the model's default parameters.</p>
+<pre><code>const tEnd = params.t_react + params.v0 / params.a_brake + 1;   <span class="c">// long enough to stop, plus 1 s</span>
+const request: SimulateRequest = {
+  source,                         <span class="c">// the text of EmergencyStop.mo</span>
+  model: "EmergencyStop",
+  tEnd,
+  dt: 0.001,                      <span class="c">// record a value every millisecond</span>
+  overrides: { m: params.m, v0: params.v0, t_react: params.t_react, a_brake: params.a_brake },
+};
+setResult({ kind: "running" });   <span class="c">// the button now says "Simulating…"</span>
+w.postMessage(request);</code></pre>
+</li>
+
+<li>
+<p><strong>The worker runs the simulation.</strong> It waits for <code>init()</code> to finish if it
+hasn't yet, then hands everything to Rumoca. Rumoca compiles the Modelica text, solves the equations
+from time 0 to <code>tEnd</code>, and returns the results as a JSON string. The worker posts that
+string back.</p>
+<p class="file">src/rumoca.worker.ts</p>
+<pre><code>await ready;
+const raw = simulate_model(source, model, tEnd, dt, "auto", JSON.stringify(overrides));
+reply = { ok: true, raw };
+...
+self.postMessage(reply);</code></pre>
+<p>The <code>"auto"</code> argument lets Rumoca choose which numerical solver to use.</p>
+</li>
+
+<li>
+<p><strong>The page reads the result.</strong> Back on the main thread, the reply arrives in
+<code>w.onmessage</code>. Three functions from <code>simulation.js</code> turn the raw JSON into
+answers:</p>
+<ul>
+  <li><code>parseSimulation</code> turns the JSON into a list of times plus one list of values for
+  each variable (<code>x</code>, <code>v</code>, <code>E</code>).</li>
+  <li><code>stoppingFacts</code> scans the speed list for the first moment it reaches zero, and reads
+  off the distance and time at that moment.</li>
+  <li><code>impactAt</code> scans the distance list for the moment the robot reaches the person, and
+  reads off the speed there. If the robot stopped first, it returns <code>null</code>.</li>
+</ul>
+</li>
+
+<li>
+<p><strong>React shows the answer.</strong> The handler stores the answer in state with
+<code>setResult({ kind: "done", ... })</code>. React notices the change and redraws the page, which
+now includes the result paragraphs.</p>
+</li>
+</ol>
+
+<div class="key">
+<p><span class="label">The one idea to take away.</span> The page never computes physics itself. It
+packages a request, a separate thread runs a general-purpose simulator on it, and the page interprets
+the numbers that come back. Swap in a different <code>.mo</code> file and the same machinery
+simulates something else.</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="tech">5. The technologies, one at a time</h2>
+
+<p>Each section says what the technology is, why this project uses it, and where to look in the
+code. They're in an order that builds up, but you can read them in any order.</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="html">5.1 HTML</h3>
+
+<p>HTML is still what a browser loads first. What's changed since the old days is how little of it a
+modern app writes by hand. This project's <code>index.html</code> is nearly empty:</p>
+
+<p class="file">index.html</p>
+<pre><code>&lt;body&gt;
+  &lt;div id="root"&gt;&lt;/div&gt;
+  &lt;script type="module" src="/src/main.tsx"&gt;&lt;/script&gt;
+&lt;/body&gt;</code></pre>
+
+<p>There's one empty <code>&lt;div&gt;</code> and one script. The script (via React) fills that
+<code>div</code> with the whole page. Everything you see on screen is generated by JavaScript.</p>
+
+<p><code>type="module"</code> tells the browser this script uses modern JavaScript modules
+(next section). The browser can't run a <code>.tsx</code> file on its own; Vite translates it on the
+fly (<a href="#vite">section 5.9</a>).</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="js">5.2 Modern JavaScript and modules</h3>
+
+<p>If you last wrote JavaScript before about 2015, a few things will look new.</p>
+
+<p><strong>Modules: <code>import</code> and <code>export</code>.</strong> Each file is its own
+module, with its own variables. A file shares something by <code>export</code>ing it, and another
+file uses it by <code>import</code>ing it. No more global variables shared between
+<code>&lt;script&gt;</code> tags.</p>
+<p class="file">src/simulation.js shares a function…</p>
+<pre><code>export function parseSimulation(raw) { ... }</code></pre>
+<p class="file">…and src/App.tsx uses it</p>
+<pre><code>import { impactAt, parseSimulation, stoppingFacts } from "./simulation.js";</code></pre>
+
+<p><strong><code>const</code> and <code>let</code></strong> replace <code>var</code>.
+<code>const</code> means the name can't be reassigned; <code>let</code> means it can.</p>
+
+<p><strong>Arrow functions.</strong> <code>(speed) =&gt; speed &lt;= threshold</code> is a short way to
+write <code>function (speed) { return speed &lt;= threshold; }</code>.</p>
+
+<p><strong>Destructuring</strong> pulls values out of an object or array by name or position:</p>
+<pre><code>const { x, v } = run.series;              <span class="c">// x = run.series.x; v = run.series.v</span>
+const [time, ...columns] = payload.allData; <span class="c">// time = first item; columns = all the rest</span></code></pre>
+
+<p><strong>Spread</strong> (<code>...</code>) copies an object's fields into a new one.
+<code>{ ...params, m: 1500 }</code> means "a copy of <code>params</code> with <code>m</code>
+changed". React relies on this because it expects you to make new objects instead of changing old
+ones.</p>
+
+<p><strong><code>async</code> and <code>await</code></strong> handle work that finishes later, such as
+downloading a file. <code>await ready</code> in the worker means "pause here until the simulator has
+finished loading, then continue." Under the hood, <code>ready</code> is a <em>Promise</em>, an
+object standing for a value that will arrive later.</p>
+
+<p><strong>JSON</strong> is the text format for data. <code>JSON.stringify(obj)</code> turns an object
+into text and <code>JSON.parse(text)</code> turns it back. Rumoca takes its overrides as JSON text
+and returns its results as JSON text.</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="ts">5.3 TypeScript</h3>
+
+<p>TypeScript is JavaScript with <em>types</em> added: labels saying what kind of value each variable
+holds. A checker reads the labels and reports mistakes before the code runs. The types are then
+stripped out, leaving ordinary JavaScript. The browser never sees them.</p>
+
+<p class="file">src/App.tsx</p>
+<pre><code>type Params = { m: number; v0: number; t_react: number; a_brake: number; distance: number };</code></pre>
+
+<p>This says a <code>Params</code> object has exactly these five fields, all numbers. If code tried to
+read <code>params.speed</code> (a field that doesn't exist), or store text in <code>params.m</code>,
+the checker would refuse.</p>
+
+<p>A richer example is the type of the page's result:</p>
+<pre><code>type Result =
+  | { kind: "idle" }
+  | { kind: "running" }
+  | { kind: "error"; message: string }
+  | { kind: "done"; stoppingDistance: number; stoppingTime: number; impact: ... };</code></pre>
+<p>The <code>|</code> means "one of these". A result is idle, running, failed or done, and only a
+done result has a stopping distance. When the page checks <code>result.kind === "done"</code>,
+TypeScript knows from then on that <code>result.stoppingDistance</code> exists.</p>
+
+<p><strong>File endings.</strong> <code>.ts</code> is TypeScript. <code>.tsx</code> is TypeScript that
+also contains JSX, the HTML-like syntax React uses (next section). <code>.js</code> and
+<code>.mjs</code> are plain JavaScript.</p>
+
+<p><strong>Why is <code>simulation.js</code> plain JavaScript?</strong> Because the Node test uses it
+too, and Node runs <code>.js</code> files directly with no translation step. The file still gets
+type-checked: its types are written in special comments (called <em>JSDoc</em>) that TypeScript
+reads:</p>
+<pre><code>/**
+ * @param {string} raw the JSON string `simulate_model` returned
+ * @returns {Run}
+ */
+export function parseSimulation(raw) { ... }</code></pre>
+
+<div class="note">
+<p><span class="label">A surprise for newcomers.</span> Vite strips the types out but <em>doesn't
+check them</em>, which keeps it fast. Checking happens only when <code>tsc</code> (the TypeScript
+compiler) runs. In this project that's the first half of <code>npm run build</code>:
+<code>tsc --noEmit &amp;&amp; vite build</code>. <code>--noEmit</code> means "check, but don't write any
+files". Your editor (VS Code) also runs the checker as you type, which is where you'll usually see
+the red underlines.</p>
+</div>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="react">5.4 React</h3>
+
+<p>In old-style web code, you changed the page by hand: find this element, change its text, hide that
+one. React flips this around. You write a function that describes what the page should look like
+<em>for the current data</em>, and React makes the screen match. When the data changes, React calls
+your function again and updates only what's different.</p>
+
+<p><strong>Components.</strong> A component is a function that returns a description of some page.
+<code>App</code> is the top-level component. Today it's the only one; as the page grows, it will be
+split into smaller components. <code>main.tsx</code> tells React to draw it inside
+<code>&lt;div id="root"&gt;</code>:</p>
+<p class="file">src/main.tsx</p>
+<pre><code>createRoot(document.getElementById("root")!).render(
+  &lt;StrictMode&gt;
+    &lt;App /&gt;
+  &lt;/StrictMode&gt;,
+);</code></pre>
+
+<p><strong>JSX</strong> is the HTML-like syntax inside JavaScript. It's not HTML: it's turned into
+function calls, and anything in <code>{ }</code> is a JavaScript expression. This line from
+<code>App.tsx</code> mixes the two:</p>
+<pre><code>&lt;p&gt;Stops after &lt;b&gt;{result.stoppingDistance.toFixed(2)} m&lt;/b&gt; in {result.stoppingTime.toFixed(2)} s.&lt;/p&gt;</code></pre>
+<p>The form's five inputs aren't written out five times. The code loops over a list of field
+descriptions with <code>FIELDS.map(...)</code> and makes one <code>&lt;label&gt;</code> and
+<code>&lt;input&gt;</code> for each.</p>
+
+<p><strong>State</strong> is data that, when changed, makes React redraw. You create it with
+<code>useState</code>, which gives you the current value and a function to change it:</p>
+<pre><code>const [params, setParams] = useState&lt;Params&gt;({ m: 1400, v0: 2, t_react: 0.3, a_brake: 2, distance: 1 });
+const [result, setResult] = useState&lt;Result&gt;({ kind: "idle" });</code></pre>
+<p>The page's whole job is the cycle "state changes → React redraws". Typing calls
+<code>setParams</code>; a reply from the worker calls <code>setResult</code>.</p>
+
+<p><strong>Showing parts of the page only sometimes.</strong> <code>condition &amp;&amp; (...)</code>
+draws the part in brackets only when the condition is true:</p>
+<pre><code>{result.kind === "error" &amp;&amp; &lt;p&gt;Simulation failed: {result.message}&lt;/p&gt;}</code></pre>
+
+<p><strong>Effects</strong> (<code>useEffect</code>) are for work that isn't drawing, such as
+starting a worker. The empty list <code>[]</code> at the end means "run this once, when the component
+first appears". The function it returns runs when the component goes away.</p>
+
+<p><strong>Refs</strong> (<code>useRef</code>) hold a value that should survive redraws but doesn't
+affect what's drawn. The worker lives in one: <code>worker.current</code>.</p>
+
+<div class="note">
+<p><span class="label">Why the worker may start twice.</span> In development mode,
+<code>&lt;StrictMode&gt;</code> deliberately starts each component, removes it, and starts it again,
+to flush out code that doesn't clean up after itself. So in <code>npm run dev</code> the worker is
+created, terminated and created again. The clean-up function (<code>w.terminate()</code>) is what
+makes this harmless. The production build doesn't do this.</p>
+</div>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="workers">5.5 Web Workers</h3>
+
+<p>JavaScript in a page runs on a single thread: one thing at a time. While a long calculation runs,
+clicks wait, the screen doesn't update, and the page feels frozen. A <strong>Web Worker</strong> is a
+second thread with its own JavaScript running in the background.</p>
+
+<p>Workers don't share variables with the page. They communicate only by passing messages, like two
+people exchanging letters:</p>
+
+<table>
+  <tr><th></th><th>On the page (App.tsx)</th><th>In the worker (rumoca.worker.ts)</th></tr>
+  <tr><td>Send</td><td><code>w.postMessage(request)</code></td><td><code>self.postMessage(reply)</code></td></tr>
+  <tr><td>Receive</td><td><code>w.onmessage = (event) =&gt; { ... event.data ... }</code></td><td><code>self.onmessage = async (event) =&gt; { ... event.data ... }</code></td></tr>
+</table>
+
+<p>Inside a worker, <code>self</code> means "this worker". The message arrives as
+<code>event.data</code>. The browser copies the data across, so each side has its own copy.</p>
+
+<p>The two message shapes are declared once, as TypeScript types in the worker file, and imported by
+the page. That way both sides agree on what a request and a reply look like:</p>
+<p class="file">src/rumoca.worker.ts</p>
+<pre><code>export type SimulateRequest = { source: string; model: string; tEnd: number; dt: number; overrides: Record&lt;string, number&gt; };
+export type SimulateReply = { ok: true; raw: string } | { ok: false; error: string };</code></pre>
+<p>The page imports them with <code>import type</code>, which brings in only the types (erased before
+running), not the worker's code.</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="wasm">5.6 WebAssembly and Rumoca</h3>
+
+<p><strong>WebAssembly</strong> (often "wasm") is a compact, fast instruction format that browsers
+run alongside JavaScript. You don't usually write it by hand. You write a program in a language such
+as Rust, C or C++, and a compiler produces a <code>.wasm</code> file. The point is to run big,
+performance-sensitive programs in a browser at close to native speed.</p>
+
+<p><strong>Rumoca</strong> is one such program: a Modelica compiler and simulator, written in Rust by
+the CogniPilot project. Its authors publish it on npm as <code>@cognipilot/rumoca</code>. The package
+contains:</p>
+<ul>
+  <li><code>rumoca_bind_wasm_bg.wasm</code>: the compiled simulator, about 38 MB in version 0.10.4.</li>
+  <li><code>rumoca_bind_wasm.js</code>: "glue" JavaScript that loads the <code>.wasm</code> and wraps
+  its functions so JavaScript can call them like ordinary functions.</li>
+  <li><code>rumoca_bind_wasm.d.ts</code>: TypeScript types for those functions, which is how the
+  checker knows what arguments <code>simulate_model</code> takes.</li>
+</ul>
+
+<p>Using it is two steps: load the <code>.wasm</code> once, then call its functions as often as you
+like.</p>
+<pre><code>import init, { simulate_model } from "@cognipilot/rumoca";
+const ready = init();   <span class="c">// step 1: download and prepare the .wasm (in a browser)</span>
+...
+simulate_model(source, "EmergencyStop", tEnd, dt, "auto", overridesJson);   <span class="c">// step 2</span></code></pre>
+
+<p>What <code>simulate_model</code> returns is a JSON string. The comment at the top of
+<code>simulation.js</code> describes its shape:</p>
+<pre><code>{ payload: { names: ["x", "v", "E"], allData: [time[], x[], v[], E[]], ... } }</code></pre>
+<p>That's a list of variable names, and a table of numbers whose first column is time and whose next
+columns follow the names in order. <code>parseSimulation</code> turns that into
+<code>{ time, series: { x, v, E } }</code>, which is easier to work with.</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="modelica">5.7 Modelica</h3>
+
+<p>Modelica is a language for describing physical systems: mechanical, electrical, thermal, and
+mixtures of them. Its big difference from languages like JavaScript is that you write
+<strong>equations</strong>, not <strong>steps</strong>.</p>
+
+<p>To simulate the robot in JavaScript you would write a loop: "every millisecond, work out the new
+speed, then the new position, then repeat". In Modelica you state the physical relationships and the
+compiler works out how to compute them. Here's EmergencyStop, the project's first model, in
+full:</p>
+
+<p class="file">src/models/EmergencyStop.mo</p>
+<pre><code>model EmergencyStop "Mobile robot braking to a stop after a detection delay"
+  parameter Real m = 1400 "Robot plus payload mass (kg)";
+  parameter Real v0 = 2.0 "Speed when the person is detected (m/s)";
+  parameter Real t_react = 0.3 "Delay from detection to full braking (s)";
+  parameter Real a_brake = 2.0 "Braking deceleration (m/s2)";
+  Real x(start = 0, fixed = true) "Distance travelled since detection (m)";
+  Real v(start = v0, fixed = true) "Speed (m/s)";
+  Real E "Kinetic energy (J)";
+equation
+  der(x) = v;
+  der(v) = if time &lt; t_react or v &lt;= 0 then 0 else -a_brake;
+  E = 0.5 * m * v ^ 2;
+  annotation(experiment(StopTime = 3));
+end EmergencyStop;</code></pre>
+
+<p>Reading it piece by piece:</p>
+<ul>
+  <li><strong><code>parameter Real m = 1400</code></strong>: a <em>parameter</em> is a number fixed for
+  the whole run. <code>Real</code> means a decimal number. <code>1400</code> is the default, which the
+  page's overrides replace. The text in quotes is a description, a kind of built-in comment.</li>
+  <li><strong><code>Real x(start = 0, fixed = true)</code></strong>: an ordinary <em>variable</em>,
+  which changes over time. <code>start = 0, fixed = true</code> says "at time zero, x is exactly
+  0". That's the starting condition.</li>
+  <li><strong><code>der(x) = v</code></strong>: <code>der</code> means "rate of change over time" (the
+  derivative). This line says "distance changes at a rate equal to the speed", which is just what
+  speed means.</li>
+  <li><strong><code>der(v) = if … then 0 else -a_brake</code></strong>: the speed doesn't change
+  (rate 0) before the robot reacts or once it has stopped. Otherwise it falls at
+  <code>a_brake</code> metres per second, every second. <code>time</code> is a built-in variable
+  holding the simulation clock.</li>
+  <li><strong><code>E = 0.5 * m * v ^ 2</code></strong>: kinetic energy. Unlike the other two
+  equations, it isn't a rate of change; it simply holds at every instant.</li>
+  <li><strong><code>annotation(experiment(StopTime = 3))</code></strong>: a suggestion to tools for
+  how long to simulate by default. The page chooses its own length instead.</li>
+</ul>
+
+<div class="key">
+<p><span class="label">Equations, not assignments.</span> In JavaScript, <code>E = 0.5 * m * v ** 2</code>
+means "compute the right-hand side, store it in <code>E</code>". In Modelica, <code>=</code> means
+"these two sides are equal". The compiler decides which variable to solve for and in what order. In
+big models with hundreds of equations, that's what makes Modelica useful: you describe the physics
+and the tool sorts out the computation.</p>
+</div>
+
+<p><strong>What "simulating" means here.</strong> A model like this is a set of differential
+equations: rules for how things change. The simulator starts from the starting values and takes many
+small steps forward in time, at each step using the equations to work out how far everything moves.
+Rumoca reports the values every <code>dt</code> seconds (every millisecond, as the page asks). The
+<code>if</code> in the speed equation is a sudden switch, which simulators call an <em>event</em>;
+Rumoca handles it automatically.</p>
+
+<p><strong>Building bigger models from smaller ones.</strong> A Modelica model can contain other
+models as parts, connected through defined interfaces, the way a real machine is assembled from
+components. That's what will let this project put a robot model into a scenario model for a safety
+study, instead of writing every robot-and-scenario combination by hand. EmergencyStop doesn't use
+this yet: it's a single, self-contained model with no parts.</p>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="node">5.8 Node.js and npm</h3>
+
+<p><strong>Node.js</strong> runs JavaScript outside a browser, on your computer directly, the way
+Python runs Python. This project uses it for three things: running the Node test, running the
+development tools (Vite, TypeScript, Playwright), and installing packages.</p>
+
+<p><strong>npm</strong> (which comes with Node) is the package manager. <code>package.json</code> is
+the project's manifest:</p>
+<p class="file">package.json (abridged)</p>
+<pre><code>{
+  "type": "module",                <span class="c">// treat .js files as modern modules (import/export)</span>
+  "scripts": {                     <span class="c">// commands, run with "npm run &lt;name&gt;"</span>
+    "dev": "vite",
+    "build": "tsc --noEmit &amp;&amp; vite build",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {                <span class="c">// needed by the page itself</span>
+    "@cognipilot/rumoca": "0.10.4",
+    "react": "^19.3.1", "react-dom": "^19.3.1"
+  },
+  "devDependencies": {             <span class="c">// needed only by developers: tools and type definitions</span>
+    "typescript": "~5.9.3", "vite": "^8.4.0", "@playwright/test": "^1.65.1", ...
+  }
+}</code></pre>
+
+<ul>
+  <li><code>npm install</code> reads this file, downloads every package (and the packages
+  <em>they</em> need) into <code>node_modules/</code>, and records exact versions in
+  <code>package-lock.json</code>.</li>
+  <li><code>npm test</code> and <code>npm run dev</code> run the matching script. Inside a script,
+  names like <code>vite</code> and <code>tsc</code> resolve to programs installed in
+  <code>node_modules/.bin/</code>.</li>
+  <li><code>npx playwright …</code> runs a program from <code>node_modules</code> directly, without a
+  script.</li>
+  <li>The symbols in versions say what updates are acceptable: <code>^19.3.1</code> means "19.3.1 or
+  any later 19.x", <code>~5.9.3</code> means "5.9.3 or any later 5.9.x", and a bare
+  <code>0.10.4</code> means exactly that version. Rumoca is pinned exactly because it's young and
+  might change behaviour between small releases.</li>
+</ul>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="vite">5.9 Vite</h3>
+
+<p>Browsers understand HTML, CSS, JavaScript and WebAssembly. They don't understand TypeScript, JSX,
+or an <code>import</code> of a package by name like <code>"react"</code>. A <strong>build
+tool</strong> bridges that gap. Vite (French for "quick", pronounced "veet") is the build tool here,
+and it works in two modes:</p>
+
+<ul>
+  <li><strong><code>npm run dev</code></strong> starts a local web server. When the browser asks for
+  a file, Vite translates it on the spot (TypeScript and JSX to JavaScript, package names to real
+  paths) and sends it. Save a file in your editor and the page updates almost instantly.</li>
+  <li><strong><code>npm run build</code></strong> translates everything ahead of time, combines files
+  into a few optimized ones, and writes a finished website to <code>dist/</code>. Any web server can
+  host <code>dist/</code>. <code>npm run preview</code> serves it locally so you can check it.</li>
+</ul>
+
+<p>This project uses three Vite features you'll spot in the code:</p>
+
+<p><strong>1. Importing a file as text.</strong> The <code>?raw</code> suffix means "give me this
+file's contents as a string". That's how the Modelica model reaches the page:</p>
+<pre><code>import source from "./models/EmergencyStop.mo?raw";</code></pre>
+
+<p><strong>2. Recognizing a worker.</strong> When Vite sees this exact pattern, it knows
+<code>rumoca.worker.ts</code> is a separate program to translate and bundle on its own:</p>
+<pre><code>new Worker(new URL("./rumoca.worker.ts", import.meta.url), { type: "module" })</code></pre>
+<p><code>import.meta.url</code> is "the address of the current file", so the <code>new URL</code>
+means "the worker file next to me".</p>
+
+<p><strong>3. Leaving Rumoca alone.</strong> Rumoca's glue finds its <code>.wasm</code> the same way,
+by looking next to itself. In development, Vite normally pre-combines packages for speed, which
+would move the glue away from its <code>.wasm</code>. The config tells Vite not to:</p>
+<p class="file">vite.config.ts</p>
+<pre><code>optimizeDeps: { exclude: ["@cognipilot/rumoca"] },
+worker: { format: "es" },   <span class="c">// build the worker as a modern module, so it can use import</span></code></pre>
+
+<!-- ------------------------------------------------------------ -->
+<h3 id="tests">5.10 The tests: <code>node:test</code> and Playwright</h3>
+
+<p>The project has two kinds of test, and they answer different questions.</p>
+
+<table>
+  <tr><th></th><th>Node test</th><th>Browser test</th></tr>
+  <tr><td>File</td><td><code>tests/smoke.test.mjs</code></td><td><code>tests/browser/page.spec.ts</code></td></tr>
+  <tr><td>Run with</td><td><code>npm test</code></td><td><code>npm run test:browser</code></td></tr>
+  <tr><td>Question</td><td>Does the model, simulated by Rumoca, give the right physics?</td><td>Does the page, in a real browser, show the right answer?</td></tr>
+  <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, the <code>.mo</code> file</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
+  <tr><td>Speed (today)</td><td>About 1 second</td><td>About 10 seconds</td></tr>
+</table>
+
+<p><strong>What both tests check against.</strong> A test that only checked "the simulation returned
+something" would pass even if the answer were wrong. Both tests compare against the exact formulas
+from the model's header comment, worked out independently of the simulator:</p>
+<pre><code>stopping distance = v0 × t_react + v0² / (2 × a_brake) = 2 × 0.3 + 4 / 4 = 1.6 m
+stopping time     = t_react + v0 / a_brake           = 0.3 + 1           = 1.3 s</code></pre>
+
+<p><strong>The Node test</strong> uses <code>node:test</code>, the test runner built into Node. Each
+<code>test("…", () =&gt; { … })</code> is one test. <code>assert.ok(condition, message)</code> fails
+the test, with that message, if the condition is false. There's one extra step a browser doesn't
+need: Node can't download the <code>.wasm</code> from a web address the way a browser does, so the
+test reads the file from disk and passes the bytes in:</p>
+<p class="file">tests/smoke.test.mjs</p>
+<pre><code>const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
+rumoca.initSync({ module: readFileSync(wasm) });</code></pre>
+
+<p><strong>The browser test</strong> uses Playwright, a tool that controls real browsers from code.
+Its config, <code>playwright.config.ts</code>, tells it to build the page, serve it with
+<code>vite preview</code>, and run every test in both Firefox and Chromium (the open-source core of
+Chrome). Each test reads like instructions to a person:</p>
+<p class="file">tests/browser/page.spec.ts</p>
+<pre><code>await page.goto("/");
+await page.getByLabel("Braking deceleration").fill("1");
+await page.getByRole("button", { name: "Simulate" }).click();
+await expect(page.getByText("Stops after")).toHaveText("Stops after 2.60 m in 2.30 s.");</code></pre>
+<p>Playwright finds things the way a person would: by their label, their role ("a button") or their
+text, not by internal details of the page. <code>expect(…).toHaveText(…)</code> keeps retrying until
+the text appears or a time limit runs out. That's what lets the test wait for the simulator to load
+without guessing how long it takes.</p>
+
+<p>Playwright uses its own copies of the browsers, downloaded once with
+<code>npx playwright install firefox chromium</code> into <code>~/.cache/ms-playwright</code>, not the
+Firefox you browse with.</p>
+
+<!-- ============================================================ -->
+<h2 id="dev-vs-build">6. Development mode versus the production build</h2>
+
+<table>
+  <tr><th></th><th><code>npm run dev</code></th><th><code>npm run build</code> (then <code>npm run preview</code>)</th></tr>
+  <tr><td>For</td><td>Writing code</td><td>Publishing the site, and the browser tests</td></tr>
+  <tr><td>When files are translated</td><td>On request, one at a time</td><td>All at once, ahead of time</td></tr>
+  <tr><td>Type-checked?</td><td>No (your editor does it)</td><td>Yes: <code>tsc --noEmit</code> runs first, and the build stops on a type error</td></tr>
+  <tr><td>Output</td><td>Nothing written to disk</td><td>The <code>dist/</code> folder</td></tr>
+  <tr><td>React StrictMode double-start</td><td>Yes</td><td>No</td></tr>
+</table>
+
+<p>Here's an example of what the build writes, from one build in November 2026. The names and sizes
+change whenever the code does.</p>
+<pre><code>dist/index.html                                     0.32 kB
+dist/assets/rumoca.worker-Ca6SZ_wo.js              11.89 kB   <span class="c">// the worker, plus Rumoca's glue</span>
+dist/assets/rumoca_bind_wasm_bg-2rEil1bE.wasm  38,035.16 kB   <span class="c">// the simulator</span>
+dist/assets/index-DLjwCBZd.js                     223.57 kB   <span class="c">// the page: React, App, simulation.js, the model text</span></code></pre>
+<p>The random-looking parts of the names, like <code>Ca6SZ_wo</code>, are fingerprints of each
+file's contents. When a file changes its name changes, so browsers never use an out-of-date cached
+copy.</p>
+
+<!-- ============================================================ -->
+<h2 id="glossary">7. Glossary</h2>
+
+<dl>
+  <dt>Bundle</dt><dd>A file made by combining many source files into one, for faster loading.</dd>
+  <dt>Component (React)</dt><dd>A function that returns a description of part of the page.
+  <code>App</code> is one.</dd>
+  <dt>Dependency</dt><dd>A package your project uses, listed in <code>package.json</code>.</dd>
+  <dt>Derivative, <code>der()</code></dt><dd>Rate of change over time. <code>der(x)</code> is how
+  fast <code>x</code> is changing.</dd>
+  <dt>Event (Modelica)</dt><dd>A moment when a model's behaviour switches suddenly, such as the robot
+  starting to brake.</dd>
+  <dt>Glue code</dt><dd>JavaScript, generated alongside a <code>.wasm</code> file, that loads it and
+  makes its functions callable from JavaScript.</dd>
+  <dt>JSON</dt><dd>A text format for data: <code>{"m": 1400}</code>.</dd>
+  <dt>JSX</dt><dd>HTML-like syntax inside JavaScript, used by React.</dd>
+  <dt>Main thread</dt><dd>The single thread that draws a page and runs its JavaScript.</dd>
+  <dt>Module</dt><dd>A JavaScript file with its own scope that shares values via
+  <code>export</code>/<code>import</code>.</dd>
+  <dt>Oracle (testing)</dt><dd>An independent source of the right answer, which a test compares
+  against. Here, the exact formulas.</dd>
+  <dt>Override</dt><dd>A value that replaces a Modelica parameter's default for one run.</dd>
+  <dt>Parameter (Modelica)</dt><dd>A value fixed for the whole run, such as mass.</dd>
+  <dt>Promise</dt><dd>An object standing for a value that will arrive later. <code>await</code>
+  waits for it.</dd>
+  <dt>State (React)</dt><dd>Data that, when changed with its setter, makes React redraw.</dd>
+  <dt>Type checker</dt><dd>A tool (<code>tsc</code>) that reads TypeScript's types and reports
+  mismatches without running the code.</dd>
+  <dt>WebAssembly (wasm)</dt><dd>A fast, compact program format that browsers run, usually compiled
+  from languages like Rust or C++.</dd>
+  <dt>Web Worker</dt><dd>A background thread for a page, which talks to the page only through
+  messages.</dd>
+</dl>
+
+<!-- ============================================================ -->
+<h2 id="try">8. Things to try</h2>
+
+<p>Small experiments, each touching one technology. Run <code>npm run dev</code> first and keep the
+page open. Undo each change afterwards with <code>git checkout .</code>, or keep the ones you
+like.</p>
+
+<ol>
+  <li><strong>React.</strong> In <code>App.tsx</code>, change the default <code>distance</code> in
+  <code>useState</code> from <code>1</code> to <code>0.5</code> and save. The page updates without a
+  reload. Simulate and see the impact speed rise.</li>
+  <li><strong>TypeScript.</strong> In <code>App.tsx</code>, change <code>params.v0</code> to
+  <code>params.speed</code> in <code>simulate()</code>. Notice the red underline in VS Code, then run
+  <code>npm run build</code> and read the error. Change it back.</li>
+  <li><strong>Modelica.</strong> In <code>EmergencyStop.mo</code>, add a variable for braking force,
+  <code>Real F "Braking force (N)";</code>, and an equation, <code>F = m * (-der(v));</code>. Run
+  <code>npm test</code> to confirm nothing broke. Then ask me how to show <code>F</code> on the
+  page.</li>
+  <li><strong>Workers.</strong> Open your browser's developer tools (F12), go to the Network tab, and
+  reload. Find the 38 MB <code>.wasm</code> request, and notice it starts only after the worker
+  starts.</li>
+  <li><strong>Testing.</strong> In <code>tests/browser/page.spec.ts</code>, change an expected number
+  (say <code>1.60</code> to <code>1.61</code>) and run <code>npm run test:browser</code>. Read how
+  Playwright reports a failure. Change it back.</li>
+</ol>
+
+</main>
+</body>
+</html>

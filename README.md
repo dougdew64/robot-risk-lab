@@ -13,9 +13,27 @@ simulator written in Rust, **in the browser** through its published WebAssembly 
 [`@cognipilot/rumoca`](https://www.npmjs.com/package/@cognipilot/rumoca). Models are written in
 [Modelica](https://modelica.org/), the equation-based language for physical systems.
 
-## Status
+## What it is being built to do
 
-**An early scaffold.** It contains one model and one page:
+One simulation with fixed inputs is not a risk estimate. The project is being built around three
+kinds of pieces that together make a **safety study**:
+
+- **Robot models** — a library of many robots (mobile robots, collaborative arms, delivery robots
+  and more), each a Modelica model of the robot's dynamics, sensing delays, braking and control,
+  parameterized by the specifications and limits an operator configures.
+- **Environment and scenario models** — a library of many situations the robots operate in: aisles,
+  shared workcells, crossings, people and obstacles appearing at different places and times. A
+  robot model is placed into a scenario model to form one study, so each robot can be studied
+  across many scenarios and each scenario reused across many robots.
+- **Parameter and initial-condition sweeps** — logic that runs a study many times, automatically
+  varying the robot's parameters (speed limit, payload, sensor delay, braking) and the starting
+  conditions (where the person is, how fast the robot is moving, when the hazard appears) across
+  their plausible ranges. The result is a distribution of outcomes rather than a single number,
+  reported with the model's credibility alongside it.
+
+## Status today
+
+**An early scaffold.** It contains the first robot model and one page that runs it once:
 
 - [`src/models/EmergencyStop.mo`](src/models/EmergencyStop.mo) — a mobile robot detects a person
   ahead, waits out its reaction delay, then brakes at constant deceleration.
@@ -30,18 +48,25 @@ production bundle, and drives it in Firefox and Chromium with Playwright: it set
 Simulate, and checks the reported stopping distance, stopping time, impact speed and energy against
 the same closed form.
 
-One run with fixed inputs is not a risk estimate. The direction is **uncertainty quantification**:
-sweep each uncertain input over its plausible range and report the distribution of outcomes, with
-the model's credibility stated alongside its answers.
+There are no scenario models or sweeps yet. EmergencyStop is the first worked example, and the page,
+the Web Worker, Rumoca and the tests are the machinery that later models will use too.
 
 ## Direction
+
+Beyond the robot models, scenario models and sweeps described above:
 
 - **Severity from physics**: impact speed and energy, stopping performance, force on a person,
   as functions of the parameters an operator configures (speed limits, payload, sensor delay).
 - **Standards as acceptance criteria**: for example ISO/TS 15066's force and pressure limits for
   collaborative robots, and the ANSI/A3 R15.08 series for industrial mobile robots.
-- **Scenario validation**: which situations were simulated, and how well they cover the robot's
+- **Scenario coverage**: which situations were simulated, and how well they cover the robot's
   operating domain.
+
+## Learning the codebase
+
+[`docs/architecture.html`](docs/architecture.html) is a beginner-friendly tour of the project. It
+explains HTML, modern JavaScript, TypeScript, React, Web Workers, WebAssembly, Modelica, Node.js,
+Vite and the tests, using this project's own code as the examples. Open it in a browser.
 
 ## Running it
 
