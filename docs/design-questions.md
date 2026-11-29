@@ -81,27 +81,65 @@ scenario or test protocol to require a fault: "run this test with navigation fai
 
 ## 2. Who owns the harm calculation?
 
-**Today (provisional).** The scenario. `PersonAhead` records `impactSpeed` and `impactEnergy` when
-the robot reaches the person, using the robot's `m` and `v` from the interface. The robot model
-doesn't compute its own harm. The scenario also decides when its test is over: it calls
-`terminate()` once the robot has stopped.
+**Decided: follow IIHS, measure then rate.** IIHS separates *measuring* from *rating*, and the
+testing body owns both. A test protocol defines the test and the instrumented dummies, which record
+physical measurements by body region. Separate, published, versioned *rating guidelines* turn the
+measurements into ratings (Good, Acceptable, Marginal, Poor), with boundaries tied to injury
+reference values. A body region's rating is its worst single measure. This project follows the same
+structure:
 
-**Precedents to study.** IIHS and Euro NCAP: the testing body, not the manufacturer, defines and
-measures the outcomes. ISO/TS 15066's force and pressure limits as acceptance criteria.
+1. **Scenarios are the test protocols, and they measure.** They record contact speed, the body
+   region struck, the closest approach, and safety-layer interventions. They don't rate.
+2. **A shared, versioned assessment library** (`RiskLab.Assessment`, not yet written) holds the
+   body-region data and the contact calculation. **Separate rating guidelines** turn measurements
+   into ratings per body region, worst measure wins. Both belong to the testing side, not to robot
+   vendors and not to individual scenarios.
+3. **The robot interface gains contact properties** (for example, bumper stiffness and contact
+   area) alongside mass, because contact force depends on them.
+
+**Decided: move toward the standards' criteria.** ISO/TS 15066, now incorporated into ISO
+10218-2:2025, gives the accepted method for robot–human contact. Each body region has a maximum
+permissible force and pressure, an effective mass and an effective stiffness. The contact is treated
+as an inelastic collision with the body region acting as a spring, giving a permissible energy of
+F²/2k and from it a maximum permissible contact speed. Three cautions, to be stated wherever the
+criteria appear:
+
+- **The values are placeholders.** The project doesn't have access to the text of ISO/TS 15066 or
+  ISO 10218-2:2025, and the published summaries can't be relied on for the numbers. Every value
+  must be marked as a placeholder until checked against the standard.
+- **Applying it to mobile robots is an extrapolation.** ISO 10218-2:2025 excludes robots on mobile
+  platforms. How ANSI/A3 R15.08 treats contact with a person hasn't been established.
+- **The standard describes its limits as preliminary**, based on a literature survey.
+
+**Decided: near misses are a separate, labelled surrogate measure.** IIHS doesn't count near misses:
+its crash ratings measure injury. Its crash *prevention* tests grade outcomes short of harm, by
+whether the vehicle avoids a collision or reduces its speed before it. NHTSA and naturalistic
+driving research (SHRP2) do count near-crashes, as surrogates for crashes, which are 10–15 times
+rarer. NHTSA cautions that analyses mixing crashes and near-crashes underestimate how much a factor
+raises crash risk, and that the most severe near-crashes are the best surrogates. So:
+
+- Each run is classified in the style of IIHS's crash prevention tests: **avoided**, **mitigated**
+  (contact at reduced speed) or **not mitigated**.
+- Near-miss measures (closest approach, safety-layer interventions) are recorded separately and
+  labelled as surrogates, never mixed into harm.
+
+**Today.** Scenarios still compute `impactSpeed` and `impactEnergy` themselves, and the page looks
+for `impactSpeed`, `gap`, `robot.t_navBrake` and `robot.t_safetyTrip` by name. A controller's
+manifest already declares its events, which the co-simulation records under the same names as the
+all-Modelica robot's; scenarios could declare their measurements the same way.
 
 **Open.**
-- Kinetic energy is a stand-in. Real harm criteria need contact force and pressure, which depend on
-  the robot's contact stiffness and geometry. Should the interface carry those?
-- Should harm calculations live in each scenario, or in a shared library that all scenarios use?
-- How a scenario declares its outcomes, so the page and sweeps can find them without
-  scenario-specific code. A controller's manifest already declares its events (when navigation
-  braked, when the safety layer tripped), which the co-simulation records under the same names as
-  the all-Modelica robot's; scenarios could declare outcomes the same way. Today the page looks for `impactSpeed`, `gap`, `robot.t_navBrake` and
-  `robot.t_safetyTrip` by name.
+- Which body region a scenario strikes, and how: a fixed choice per scenario, as IIHS fixes its
+  dummies, or a parameter a sweep varies?
+- What threshold makes a closest approach count as a near miss.
+- Whether the rating guidelines are Modelica, or a data file applied to results after the run (as
+  IIHS's are a separate document from its test protocols).
 
-**Autonomy.** For autonomous robots, how often the robot gets close to harm matters as much as the
-harm itself. Each safety-layer stop is a near miss that navigation didn't prevent, so near misses
-are an outcome worth measuring, not just contacts.
+**Sources.** [IIHS moderate overlap 2.0 rating guidelines](https://iihs.org/media/6e36bcef-fcdd-4a22-a2b2-cf9390b6ff6c/zVAeaQ/Ratings/Protocols/current/Moderate%202.0%20Rating%20guidelines%20Phase%202_FINAL_May2024.pdf);
+[IIHS pedestrian front crash prevention](https://iihs.org/ratings/about-our-tests/front-crash-prevention-pedestrian);
+[NHTSA DOT HS 811 382, near-crashes as crash surrogates](https://www.nhtsa.gov/sites/nhtsa.gov/files/documents/dot_hs_811_382.pdf);
+[ISO 10218-2:2025](https://www.iso.org/standard/73934.html);
+[A3, ISO/TS 15066 explained](https://www.automate.org/tech-papers/iso-ts-15066-explained).
 
 ## 3. Who states which uncertainties?
 
