@@ -11,25 +11,22 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
 import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
-import { CATALOG, composeStudy } from "../src/study.js";
+import { composeStudy, discoverCatalog, registerLibrary } from "../src/study.js";
+import { readLibrary } from "../scripts/library.mjs";
 import { CONTROLLER_PREFIX, controllerInputs, controllerPeriod, controllerPlant, fmi3, runCoSimulation } from "../src/cosim.js";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
 
-const models = new URL("../src/models/", import.meta.url);
-const library = [
-  readFileSync(new URL("RiskLab.mo", models), "utf8"),
-  ...["robots/", "scenarios/"].flatMap((dir) =>
-    readdirSync(new URL(dir, models))
-      .filter((f) => f.endsWith(".mo"))
-      .map((f) => readFileSync(new URL(dir + f, models), "utf8")),
-  ),
-];
+// The model library (src/models, in Modelica's standard package layout),
+// registered with Rumoca once; then a study needs only its own few lines.
+const library = readLibrary();
+registerLibrary(rumoca, library);
+const CATALOG = discoverCatalog(library);
 
 const controllerDir = new URL("../src/controllers/ExampleTwoLayer/", import.meta.url);
 const manifest = JSON.parse(readFileSync(new URL("modelDescription.json", controllerDir), "utf8"));
@@ -40,7 +37,6 @@ const T = controllerPeriod(manifest);
 /** Runs the C controller with the plant in `scenario`. Overrides use the all-Modelica robot's names. */
 function cosim(scenario, overrides = {}) {
   const { source, model } = composeStudy(
-    library,
     { scenario, robot: controllerPlant(manifest) },
     { inputs: controllerInputs(manifest) },
   );
@@ -57,7 +53,7 @@ function cosim(scenario, overrides = {}) {
 
 /** Runs the all-Modelica two-layer robot in `scenario`. */
 function modelica(scenario, overrides = {}) {
-  const { source, model } = composeStudy(library, { scenario, robot: "ExampleRobots.TwoLayerAMR" });
+  const { source, model } = composeStudy({ scenario, robot: "ExampleRobots.TwoLayerAMR" });
   return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
 }
 
@@ -170,7 +166,6 @@ test("every catalog robot with a controller names that controller's plant", () =
 
 test("a controller's study can list its parameters, with the controller's command held at zero", () => {
   const { source, model } = composeStudy(
-    library,
     { scenario: "ExampleScenarios.PersonStepsOut", robot: controllerPlant(manifest) },
     { inputs: controllerInputs(manifest), holdInputsAtZero: true },
   );

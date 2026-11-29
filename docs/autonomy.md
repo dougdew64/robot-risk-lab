@@ -93,7 +93,7 @@ Each of these feeds into one of the open [design questions](design-questions.md)
 
 ## The first example: a robot with a separate safety layer
 
-[`ExampleRobots.TwoLayerAMR`](../src/models/robots/ExampleRobots.mo) models the two-layer
+[`ExampleRobots.TwoLayerAMR`](../src/models/ExampleRobots/TwoLayerAMR.mo) models the two-layer
 arrangement in its simplest form:
 
 - **Navigation** (not safety-rated) sees obstacles up to 8 m ahead and plans to stop 1 m short of
@@ -104,7 +104,7 @@ arrangement in its simplest form:
   a safety stop: after 0.1 s, the robot brakes at 2 m/s², whatever navigation is doing.
 
 There are two scenarios. In
-[`ExampleScenarios.PersonAhead`](../src/models/scenarios/ExampleScenarios.mo), a person stands in
+[`ExampleScenarios.PersonAhead`](../src/models/ExampleScenarios/PersonAhead.mo), a person stands in
 the robot's path. In `ExampleScenarios.PersonStepsOut`, a person steps suddenly into the path, for
 example from behind a shelf, closer than navigation can comfortably handle.
 

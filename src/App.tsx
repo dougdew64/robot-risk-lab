@@ -4,7 +4,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";
-import { CATALOG, RUN_CONTROL_PARAMETERS, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
+import { RUN_CONTROL_PARAMETERS, checkVersions, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
+import { CATALOG, LIBRARY } from "./library";
 import { controllerInputs, controllerParameters } from "./cosim.js";
 import { CONTROLLERS } from "./controllers";
 import { PLANS } from "./plans";
@@ -15,15 +16,15 @@ import type { WorkerMessage, WorkerRequest } from "./rumoca.worker";
 
 const REPO_URL = "https://github.com/dougdew64/robot-risk-lab";
 
-// Every library file: the shared interfaces, the robots and the scenarios.
-// Vite gathers them at build time; `?raw` imports each file's text.
-const LIBRARY: string[] = Object.values(
-  import.meta.glob<string>(["./models/RiskLab.mo", "./models/robots/**/*.mo", "./models/scenarios/**/*.mo"], {
-    query: "?raw",
-    import: "default",
-    eager: true,
-  }),
-);
+// The model packages' versions, checked for compatibility when the page
+// loads (design question 6). Every result says which versions it used.
+const VERSIONS: Record<string, string> = checkVersions(LIBRARY);
+
+/** The versions a result used: every package, and the controller if any. */
+function versionsText(controller: { manifest: { modelName: string; version: string } } | null) {
+  const packages = Object.entries(VERSIONS).map(([name, version]) => `${name} ${version}`).join(", ");
+  return controller ? `${packages}; controller ${controller.manifest.modelName} ${controller.manifest.version}` : packages;
+}
 
 // The page asks for at most this many seconds of simulated time. Scenarios
 // normally end the run sooner, once their outcome is known.
@@ -77,7 +78,7 @@ function studyFor(choice: Choice, { forListing = false } = {}) {
   const name = CATALOG.robots.find((r) => r.model === choice.robot)?.controller;
   const controller = name ? { name, ...CONTROLLERS[name] } : null;
   const inputs = controller ? controllerInputs(controller.manifest) : [];
-  return { ...composeStudy(LIBRARY, choice, { inputs, holdInputsAtZero: forListing }), controller };
+  return { ...composeStudy(choice, { inputs, holdInputsAtZero: forListing }), controller };
 }
 
 export default function App() {
@@ -363,6 +364,7 @@ export default function App() {
             </p>
           )}
 <AssessmentView assessment={result.assessment} />
+          <p style={muted}>Models: {versionsText(studyFor(requested.current).controller)}.</p>
           <p style={muted}>
             One deterministic run with the values above. A risk estimate would sweep these inputs over their
             uncertain ranges rather than trust a single guess.
@@ -480,7 +482,9 @@ function SweepView({ sweep: { summary: s, versions } }: { sweep: Extract<Sweep, 
         interventions: <b>{s.safetyInterventions}</b>.
       </p>
       <p style={muted}>
-        Files: insurer {versions.insurer}; vendor {versions.vendor}; operator {versions.operator}. Assessment with
+        Models: {versions.packages}
+        {versions.controller && <>; controller {versions.controller}</>}. Files: insurer {versions.insurer}; vendor{" "}
+        {versions.vendor}; operator {versions.operator}. Assessment with
         placeholder body regions v{versions.bodyRegions} and rating guidelines v{versions.ratingGuidelines}.
       </p>
     </section>

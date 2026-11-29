@@ -117,9 +117,12 @@ The open design questions, and the precedent each one draws on, are tracked in
 
 **An early scaffold.** The robot/scenario split exists, with two examples of each:
 
-- [`src/models/RiskLab.mo`](src/models/RiskLab.mo) — the shared interface, version 0.1: a mobile
+- The models are Modelica packages in [`src/models/`](src/models/), in Modelica's standard layout:
+  one folder per package, one file per class. Each package declares its version, and the interface
+  version it was built against; the robots and scenarios on offer are discovered from the models.
+- [`src/models/RiskLab/`](src/models/RiskLab/) — the shared interface, version 0.2: a mobile
   robot moving along a straight path.
-- [`src/models/robots/ExampleRobots.mo`](src/models/robots/ExampleRobots.mo) — example robots,
+- [`src/models/ExampleRobots/`](src/models/ExampleRobots/) — example robots,
   standing in for vendors' models:
   - `SimpleAMR` detects an obstacle within its sensor range, waits out its reaction delay, then
     brakes at constant deceleration.
@@ -130,7 +133,7 @@ The open design questions, and the precedent each one draws on, are tracked in
     in C, compiled to WebAssembly
     ([`src/controllers/ExampleTwoLayer/`](src/controllers/ExampleTwoLayer/)), and run as a
     co-simulation by [`src/cosim.js`](src/cosim.js).
-- [`src/models/scenarios/ExampleScenarios.mo`](src/models/scenarios/ExampleScenarios.mo) — example
+- [`src/models/ExampleScenarios/`](src/models/ExampleScenarios/) — example
   scenarios, standing in for an insurer's tests:
   - `PersonAhead`: a person stands in the robot's path.
   - `PersonStepsOut`: a person steps suddenly into the path, closer than navigation can comfortably

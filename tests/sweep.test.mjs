@@ -4,25 +4,21 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
 import { parseSimulation } from "../src/simulation.js";
-import { composeStudy, parseParameters } from "../src/study.js";
+import { composeStudy, parseParameters, registerLibrary } from "../src/study.js";
+import { readLibrary } from "../scripts/library.mjs";
 import { expandPlan, generator, runPlan, summarize } from "../src/sweep.js";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
 
-const models = new URL("../src/models/", import.meta.url);
-const library = [
-  readFileSync(new URL("RiskLab.mo", models), "utf8"),
-  ...["robots/", "scenarios/"].flatMap((dir) =>
-    readdirSync(new URL(dir, models))
-      .filter((f) => f.endsWith(".mo"))
-      .map((f) => readFileSync(new URL(dir + f, models), "utf8")),
-  ),
-];
+// The model library (src/models, in Modelica's standard package layout),
+// registered with Rumoca once; then a study needs only its own few lines.
+const library = readLibrary();
+registerLibrary(rumoca, library);
 const plans = new URL("../src/plans/", import.meta.url);
 const read = (path, base = plans) => JSON.parse(readFileSync(new URL(path, base), "utf8"));
 const assessment = new URL("../src/assessment/", import.meta.url);
@@ -33,7 +29,7 @@ function load(name) {
   return { plan, insurer: read(plan.insurer), vendor: read(plan.vendor), operator: read(plan.operator) };
 }
 
-const study = composeStudy(library, { robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenarios.PersonStepsOut" });
+const study = composeStudy({ robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenarios.PersonStepsOut" });
 const parameters = parseParameters(rumoca.model_parameter_metadata(study.source, study.model));
 const simulate = (overrides) =>
   parseSimulation(rumoca.simulate_model(study.source, study.model, 60, 0.001, "auto", JSON.stringify(overrides)));

@@ -3,7 +3,8 @@
 //   1. The scenario measures, like a crash-test dummy: the robot's speed when it
 //      reached the person (impactSpeed) and the distance to the person over
 //      time (gap). Which body region it would strike is part of the scenario's
-//      protocol (bodyRegion in CATALOG, src/study.js).
+//      protocol (its annotation __RiskLab(bodyRegion = ...), read by
+//      discoverCatalog in src/study.js).
 //   2. This module computes criteria from those measurements: peak contact
 //      force and pressure, using the body region's effective mass and stiffness
 //      (src/assessment/body-regions.json), and the closest approach.

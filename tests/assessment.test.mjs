@@ -5,32 +5,29 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
 import { parseSimulation } from "../src/simulation.js";
-import { CATALOG, composeStudy, parseParameters } from "../src/study.js";
+import { composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.js";
+import { readLibrary } from "../scripts/library.mjs";
 import { assess, peakContactForce, permissibleSpeed, rate, robotProperties, worst } from "../src/assessment.js";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
 
-const models = new URL("../src/models/", import.meta.url);
-const library = [
-  readFileSync(new URL("RiskLab.mo", models), "utf8"),
-  ...["robots/", "scenarios/"].flatMap((dir) =>
-    readdirSync(new URL(dir, models))
-      .filter((f) => f.endsWith(".mo"))
-      .map((f) => readFileSync(new URL(dir + f, models), "utf8")),
-  ),
-];
+// The model library (src/models, in Modelica's standard package layout),
+// registered with Rumoca once; then a study needs only its own few lines.
+const library = readLibrary();
+registerLibrary(rumoca, library);
+const CATALOG = discoverCatalog(library);
 const assessmentDir = new URL("../src/assessment/", import.meta.url);
 const bodyRegions = JSON.parse(readFileSync(new URL("body-regions.json", assessmentDir), "utf8"));
 const guidelines = JSON.parse(readFileSync(new URL("rating-guidelines.json", assessmentDir), "utf8"));
 
 /** Runs a study and assesses it, using the models' defaults plus `overrides`. */
 function runAndAssess(robot, scenario, overrides = {}) {
-  const { source, model } = composeStudy(library, { robot, scenario });
+  const { source, model } = composeStudy({ robot, scenario });
   const defaults = Object.fromEntries(
     parseParameters(rumoca.model_parameter_metadata(source, model)).map((p) => [p.name, p.defaultValue]),
   );

@@ -10,10 +10,16 @@
 // Each request carries an id, and its reply carries the same id, so the page
 // can tell which request a reply answers.
 
-import init, { WasmSimulationSession, model_parameter_metadata, simulate_model } from "@cognipilot/rumoca";
+import init, {
+  WasmSimulationSession,
+  model_parameter_metadata,
+  simulate_model,
+  sync_workspace_sources,
+} from "@cognipilot/rumoca";
 import { controllerParameters, runCoSimulation, type ControllerExports } from "./cosim.js";
 import { parseSimulation, runToJson } from "./simulation.js";
-import { parseParameters } from "./study.js";
+import { checkVersions, parseParameters, registerLibrary } from "./study.js";
+import { LIBRARY } from "./library";
 import { expandPlan, runPlan, summarize } from "./sweep.js";
 import { CONTROLLERS } from "./controllers";
 import { planFiles } from "./plans";
@@ -68,8 +74,10 @@ function send(message: WorkerMessage) {
   self.postMessage(message);
 }
 
-// init() fetches and instantiates the .wasm once; every request awaits it.
-const ready = init();
+// init() fetches and instantiates the .wasm once, then the model library is
+// registered with Rumoca, so studies need only their own few lines. Every
+// request awaits it.
+const ready = init().then(() => registerLibrary({ sync_workspace_sources }, LIBRARY));
 ready.then(
   () => send({ kind: "ready" }),
   (error) => send({ kind: "load-failed", error: String(error) }),
@@ -158,6 +166,8 @@ async function answer(request: WorkerRequest): Promise<string> {
       return JSON.stringify({
         summary: summarize(results),
         versions: {
+          packages: Object.entries(checkVersions(LIBRARY)).map(([name, version]) => `${name} ${version}`).join(", "),
+          ...(manifest ? { controller: `${manifest.modelName} ${manifest.version}` } : {}),
           insurer: `${files.insurer.name} ${files.insurer.version}`,
           vendor: `${files.vendor.name} ${files.vendor.version}`,
           operator: `${files.operator.name} ${files.operator.version}`,

@@ -97,7 +97,7 @@ the example.</p>
         <li><a href="#react">React</a></li>
         <li><a href="#workers">Web Workers</a></li>
         <li><a href="#wasm">WebAssembly and Rumoca</a>, including <a href="#controller">a controller in C</a></li>
-        <li><a href="#modelica">Modelica</a>, including <a href="#split">robots and scenarios</a> and <a href="#two-layer">an autonomous robot</a></li>
+        <li><a href="#modelica">Modelica</a>, including <a href="#split">robots and scenarios</a>, <a href="#packages">how the model files are organized</a> and <a href="#two-layer">an autonomous robot</a></li>
         <li><a href="#node">Node.js and npm</a></li>
         <li><a href="#vite">Vite</a></li>
         <li><a href="#tests">The tests: <code>node:test</code> and Playwright</a></li>
@@ -224,16 +224,17 @@ models and sweep logic are added.</p>
 <table>
   <tr><th>File</th><th>Language</th><th>Its job</th></tr>
   <tr><td colspan="3"><strong>The physics: Modelica models</strong></td></tr>
-  <tr><td><code>src/models/RiskLab.mo</code></td><td>Modelica</td><td>The shared interface: what every mobile robot must provide to a scenario, and what it receives.</td></tr>
-  <tr><td><code>src/models/robots/</code></td><td>Modelica</td><td>Robot models, one package per contributor. Today: <code>ExampleRobots.mo</code>, standing in for a vendor.</td></tr>
-  <tr><td><code>src/models/scenarios/</code></td><td>Modelica</td><td>Scenario models, one package per contributor. Today: <code>ExampleScenarios.mo</code>, standing in for an insurer.</td></tr>
+  <tr><td><code>src/models/RiskLab/</code></td><td>Modelica</td><td>The shared interface: what every mobile robot must provide to a scenario, and what it receives. One package, in Modelica's standard layout (<a href="#packages">section 5.7</a>).</td></tr>
+  <tr><td><code>src/models/ExampleRobots/</code></td><td>Modelica</td><td>Example robots, standing in for a robot vendor's package: one file per robot.</td></tr>
+  <tr><td><code>src/models/ExampleScenarios/</code></td><td>Modelica</td><td>Example scenarios, standing in for an insurer's package: one file per scenario.</td></tr>
   <tr><td><code>src/models/EmergencyStop.mo</code></td><td>Modelica</td><td>The original single, self-contained model, kept as the simplest teaching example.</td></tr>
   <tr><td colspan="3"><strong>The web page</strong></td></tr>
   <tr><td><code>index.html</code></td><td>HTML</td><td>The empty page the browser loads first. It just points at <code>main.tsx</code>.</td></tr>
   <tr><td><code>src/main.tsx</code></td><td>TypeScript + JSX</td><td>Starts React and puts the app on the page.</td></tr>
   <tr><td><code>src/App.tsx</code></td><td>TypeScript + JSX</td><td>The form, the Simulate button and the results: everything you see.</td></tr>
   <tr><td><code>src/rumoca.worker.ts</code></td><td>TypeScript</td><td>Runs the simulator in the background so the page never freezes.</td></tr>
-  <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Combines a robot and a scenario into a study; lists the robots and scenarios on offer. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Registers the model library with Rumoca, discovers the robots and scenarios in it, checks package versions, and combines a robot and a scenario into a study. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/library.ts</code></td><td>TypeScript</td><td>Gathers the model library's files for the page (Node reads them with <code>scripts/library.mjs</code>).</td></tr>
   <tr><td><code>src/cosim.js</code></td><td>JavaScript</td><td>Runs a robot whose controller is compiled to WebAssembly: steps the robot's body in Rumoca and calls the controller every sample period. Shared by the page's worker and the tests.</td></tr>
   <tr><td><code>src/controllers/</code></td><td>C, JSON, WebAssembly</td><td>Robot controllers: each a compiled <code>controller.wasm</code> (with FMI 3.0's co-simulation functions) and a <code>modelDescription.json</code> manifest. Today: <code>ExampleTwoLayer</code>, with its C source.</td></tr>
   <tr><td><code>src/assessment.js</code>, <code>src/assessment/</code></td><td>JavaScript, JSON</td><td>Turns a run's measurements into contact forces, ratings, outcome categories and near-miss measures, using placeholder body-region data and rating guidelines.</td></tr>
@@ -387,8 +388,9 @@ ready.then(
 
 <li>
 <p><strong>The page composes a study and asks what its parameters are.</strong> The page starts with
-the first robot and the first scenario in the catalog. <code>composeStudy</code> joins every model
-file together and adds a two-line <em>study</em> model that places the robot into the scenario:</p>
+the first robot and the first scenario in the catalog. The worker has already registered every model
+file with Rumoca, once, when it started. So <code>composeStudy</code> only has to write a short
+<em>study</em> model that places the robot into the scenario:</p>
 <p class="file">generated by composeStudy in src/study.js</p>
 <pre><code>model Study "ExampleRobots.SimpleAMR in ExampleScenarios.PersonAhead"
   extends ExampleScenarios.PersonAhead(redeclare model RobotModel = ExampleRobots.SimpleAMR);
@@ -867,24 +869,22 @@ physics, split into three files plus a generated study.</p>
 <p><strong>1. The shared interface.</strong> A <code>partial model</code> lists what every mobile
 robot must have. "Partial" means it's incomplete: it has variables but no equations for them, so it
 can't be simulated on its own. It's a contract, not a robot.</p>
-<p class="file">src/models/RiskLab.mo (abridged)</p>
-<pre><code>package RiskLab "Shared definitions for robot risk studies"
-  package Interfaces "What robots and scenarios exchange"
-    partial model MobileRobot "A mobile robot moving along a straight path. Version 0.2 ..."
-      input Real obstacleDistance(unit = "m") "Distance along the path to the nearest obstacle ahead";
-      parameter Real speedLimit(unit = "m/s", min = 0) "Speed limit, configured by the operator";
-      parameter Real m(unit = "kg", min = 0) "Robot plus payload mass";
-      parameter Real bumperStiffness(unit = "N/m", min = 1) "Stiffness of the robot's front contact surface";
-      parameter Real contactArea(unit = "m2", min = 1e-6) "Area of the robot's front surface that would touch a person";
-      Real x(unit = "m", start = 0, fixed = true) "Distance travelled along the path";
-      Real v(unit = "m/s", start = speedLimit, fixed = true) "Speed along the path";
-    end MobileRobot;
-  end Interfaces;
-end RiskLab;</code></pre>
+<p class="file">src/models/RiskLab/Interfaces/MobileRobot.mo (abridged)</p>
+<pre><code>within RiskLab.Interfaces;
+partial model MobileRobot "A mobile robot moving along a straight path"
+  input Real obstacleDistance(unit = "m") "Distance along the path to the nearest obstacle ahead";
+  parameter Real speedLimit(unit = "m/s", min = 0) "Speed limit, configured by the operator";
+  parameter Real m(unit = "kg", min = 0) "Robot plus payload mass";
+  parameter Real bumperStiffness(unit = "N/m", min = 1) "Stiffness of the robot's front contact surface";
+  parameter Real contactArea(unit = "m2", min = 1e-6) "Area of the robot's front surface that would touch a person";
+  Real x(unit = "m", start = 0, fixed = true) "Distance travelled along the path";
+  Real v(unit = "m/s", start = speedLimit, fixed = true) "Speed along the path";
+end MobileRobot;</code></pre>
 <ul>
-  <li><strong><code>package</code></strong> groups related models under one name, like a folder.
-  Models are then named with dots: <code>RiskLab.Interfaces.MobileRobot</code>. Each contributor
-  gets their own package, so names never clash.</li>
+  <li><strong><code>within RiskLab.Interfaces;</code></strong> says which <em>package</em> this file
+  belongs to. A package groups related models under one name, like a folder, and models are named
+  with dots: <code>RiskLab.Interfaces.MobileRobot</code>. Each contributor gets their own package, so
+  names never clash. How packages are laid out as files is explained <a href="#packages">below</a>.</li>
   <li><strong><code>input</code></strong> marks a value that comes from outside: the scenario will
   supply <code>obstacleDistance</code>.</li>
   <li><strong><code>speedLimit</code></strong> is the operator's setting: the robot travels at it, and
@@ -899,8 +899,9 @@ end RiskLab;</code></pre>
 <p><strong>2. A robot</strong>, as a vendor would write it, <code>extends</code> the interface. That
 means "everything in MobileRobot, plus what follows". It adds its own parameters and the equations
 that make it move.</p>
-<p class="file">src/models/robots/ExampleRobots.mo (abridged)</p>
-<pre><code>model SimpleAMR "Mobile robot that brakes ... once an obstacle is within sensor range"
+<p class="file">src/models/ExampleRobots/SimpleAMR.mo (abridged)</p>
+<pre><code>within ExampleRobots;
+model SimpleAMR "Example: simple mobile robot"
   extends RiskLab.Interfaces.MobileRobot(
     speedLimit = 2.0, m = 1400, bumperStiffness = 50000, contactArea = 0.01);
   parameter Real sensorRange(unit = "m", min = 0) = 5 "Obstacle detection range";
@@ -929,8 +930,9 @@ end SimpleAMR;</code></pre>
 <p><strong>3. A scenario</strong>, as an insurer would write it, holds the robot in a
 <em>replaceable</em> slot. It doesn't name a specific robot, only the interface any robot in the slot
 must follow.</p>
-<p class="file">src/models/scenarios/ExampleScenarios.mo (abridged)</p>
-<pre><code>model PersonAhead "A person stands still in the robot's path. Does the robot stop in time?"
+<p class="file">src/models/ExampleScenarios/PersonAhead.mo (abridged)</p>
+<pre><code>within ExampleScenarios;
+model PersonAhead "Example: person standing ahead"
   replaceable model RobotModel = RiskLab.Interfaces.MobileRobot "The robot under test";
   parameter Real personDistance(unit = "m", min = 0) = 1.0 "Distance from the robot to the person at the start";
   parameter Boolean endWhenRobotStops = true "End the run as soon as the robot has stopped ...";
@@ -948,6 +950,7 @@ equation
   when endWhenRobotStops and robot.v &lt;= 0 then
     terminate("the robot has stopped");
   end when;
+  annotation(__RiskLab(bodyRegion = "LowerLeg"));
 end PersonAhead;</code></pre>
 <ul>
   <li><strong><code>RobotModel robot(...)</code></strong> puts one robot inside the scenario. From then
@@ -981,6 +984,50 @@ submitted to it. The test <code>tests/study.test.mjs</code> does exactly that wi
 running every robot in every scenario.</p>
 </div>
 
+<h3 id="packages">How the model files are organized</h3>
+
+<p>Modelica has a standard way to lay a package out as files, which the Modelica Standard Library
+uses and this project follows (design question 6 in
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>):</p>
+<pre><code>src/models/
+  RiskLab/                  <span class="c">the shared interface, owned by this project</span>
+    package.mo              <span class="c">the package itself: its description and version</span>
+    package.order           <span class="c">the order of the classes inside it</span>
+    Interfaces/
+      package.mo
+      MobileRobot.mo        <span class="c">one class per file, starting "within RiskLab.Interfaces;"</span>
+  ExampleRobots/            <span class="c">a robot vendor's package</span>
+    package.mo
+    package.order
+    SimpleAMR.mo  TwoLayerAMR.mo  ControlledAMR.mo
+  ExampleScenarios/         <span class="c">an insurer's package</span>
+    package.mo  package.order  PersonAhead.mo  PersonStepsOut.mo</code></pre>
+
+<p><strong>Versions.</strong> Each package's <code>package.mo</code> declares its version, and the
+version of the shared interface it was built against, with Modelica's own annotations:</p>
+<p class="file">src/models/ExampleRobots/package.mo (abridged)</p>
+<pre><code>package ExampleRobots "Example robot models"
+  annotation(version = "0.1.0", uses(RiskLab(version = "0.2.0")));
+end ExampleRobots;</code></pre>
+<p>Versions follow <em>semantic versioning</em>: <code>MAJOR.MINOR.PATCH</code>, where a new major
+version may break things that used the old one. (Before 1.0.0, any new minor version may.)
+<code>checkVersions</code> in <code>src/study.js</code> refuses to run with a package built against an
+incompatible interface, and every result on the page says which versions it used.</p>
+
+<p><strong>Finding the robots and scenarios.</strong> Nobody lists them by hand.
+<code>discoverCatalog</code> reads the model files: a model that extends
+<code>RiskLab.Interfaces.MobileRobot</code> is a robot, and a model with a <code>RobotModel</code> slot
+is a scenario. Its description string becomes its title in the page's lists. Anything else this
+project needs to know goes in a <em>vendor annotation</em>, the Modelica standard's place for one
+tool's own information. Its name starts with two underscores:</p>
+<pre><code>annotation(__RiskLab(bodyRegion = "LowerLeg"));         <span class="c">// on a scenario: the body region struck</span>
+annotation(__RiskLab(controller = "ExampleTwoLayer"));  <span class="c">// on a robot driven by a C controller</span></code></pre>
+
+<p><strong>Giving the files to Rumoca.</strong> Rumoca is given every file once, as a map from each
+file's path to its text (<code>registerLibrary</code>, which calls Rumoca's
+<code>sync_workspace_sources</code>). After that, a study only needs its own few lines, and every
+simulation can use the registered packages.</p>
+
 <h3 id="two-layer">An autonomous robot: navigation plus a safety layer</h3>
 
 <p>Autonomous mobile robots typically have two layers. <strong>Navigation</strong> is the "smart"
@@ -988,7 +1035,7 @@ software that decides how to move. It isn't safety-rated, and its perception can
 <strong>safety layer</strong>, such as a safety laser scanner's protective field, stops the robot
 whatever navigation decides. <code>ExampleRobots.TwoLayerAMR</code> models both, and the scenario
 <code>PersonStepsOut</code> tests it with a person stepping suddenly into its path.</p>
-<p class="file">src/models/robots/ExampleRobots.mo (abridged)</p>
+<p class="file">src/models/ExampleRobots/TwoLayerAMR.mo (abridged)</p>
 <pre><code>parameter Boolean navFault = false "Navigation: inject a perception fault, ...";
 ...
 der(v) = if v &lt;= 0 then 0
@@ -1085,14 +1132,12 @@ and it works in two modes:</p>
 
 <p><strong>1. Importing files as text.</strong> The <code>?raw</code> suffix means "give me this
 file's contents as a string". <code>import.meta.glob</code> does that for every file matching a
-pattern, which is how all the model files reach the page. Add a robot file to
-<code>src/models/robots/</code> and it's included automatically:</p>
-<p class="file">src/App.tsx</p>
-<pre><code>const LIBRARY: string[] = Object.values(
-  import.meta.glob&lt;string&gt;(["./models/RiskLab.mo", "./models/robots/**/*.mo", "./models/scenarios/**/*.mo"], {
-    query: "?raw", import: "default", eager: true,
-  }),
-);</code></pre>
+pattern, which is how all the model files reach the page. Add a robot file to a package folder and
+it's included automatically:</p>
+<p class="file">src/library.ts</p>
+<pre><code>const FILES = import.meta.glob&lt;string&gt;(["./models/*/**/*.mo", "./models/*/**/package.order"], {
+  query: "?raw", import: "default", eager: true,
+});</code></pre>
 <p><code>**</code> means "in this folder or any folder inside it". <code>eager: true</code> includes
 the files in the page itself, rather than loading them later.</p>
 
@@ -1182,8 +1227,8 @@ versioned <em>rating guidelines</em> turn those into ratings of Good, Acceptable
 each body region, and a region's rating is its worst measure. This project does the same:</p>
 <ul>
   <li>The <strong>scenario measures</strong>: the contact speed and the distance to the person over
-  time. Which body region it would strike is part of the scenario's protocol, listed in
-  <code>CATALOG</code>.</li>
+  time. Which body region it would strike is part of the scenario's protocol, named in its
+  <code>__RiskLab(bodyRegion = ...)</code> annotation.</li>
   <li><code>src/assessment.js</code> <strong>computes criteria</strong> from the measurements. For a
   contact it uses the method of ISO/TS 15066 (the collaborative-robot safety standard): an inelastic
   collision, with the body region and the robot's bumper acting as springs. The peak force is then
@@ -1611,6 +1656,8 @@ after a push.</p>
   test suite. It measures the outcomes.</dd>
   <dt>Seed</dt><dd>The starting value of a pseudo-random number generator. The same seed gives the
   same "random" numbers, so a study plan always gives the same runs.</dd>
+  <dt>Semantic versioning</dt><dd>Version numbers <code>MAJOR.MINOR.PATCH</code>, where a new major
+  version may break things built for the old one. Before 1.0.0, any new minor version may.</dd>
   <dt>Software-in-the-loop (SIL)</dt><dd>Testing real controller software by connecting it to a
   simulated plant instead of real hardware.</dd>
   <dt>State (React)</dt><dd>Data that, when changed with its setter, makes React redraw.</dd>
@@ -1626,6 +1673,8 @@ after a push.</p>
   <dt>Value reference (FMI)</dt><dd>The number by which FMI addresses one of a component's variables,
   listed in its model description. The controller's output, the commanded acceleration, is value
   reference 20.</dd>
+  <dt>Vendor annotation (Modelica)</dt><dd>An annotation for one tool's own information, named with two
+  leading underscores, such as <code>__RiskLab(bodyRegion = "LowerLeg")</code>.</dd>
   <dt>Web Worker</dt><dd>A background thread for a page, which talks to the page only through
   messages.</dd>
   <dt>WebAssembly (wasm)</dt><dd>A fast, compact program format that browsers run, usually compiled
@@ -1655,11 +1704,12 @@ like.</p>
   <code>Real F "Braking force (N)";</code>, and an equation, <code>F = m * (-der(v));</code>. Run
   <code>npm test</code> to confirm nothing broke. Then ask me how to show <code>F</code> on the
   page.</li>
-  <li><strong>Robots and scenarios.</strong> Add a second robot: in
-  <code>ExampleRobots.mo</code>, copy <code>SimpleAMR</code> as <code>CautiousAMR</code> with a
-  shorter <code>t_react</code>, and add it to <code>CATALOG.robots</code> in <code>study.js</code>.
-  Run <code>npm test</code> (the "every robot in every scenario" test now includes it), then choose it
-  in the page's Robot list.</li>
+  <li><strong>Robots and scenarios.</strong> Add a robot: copy
+  <code>src/models/ExampleRobots/SimpleAMR.mo</code> to <code>CautiousAMR.mo</code>, rename the model
+  inside to <code>CautiousAMR</code>, give it the description "Example: cautious robot" and a shorter
+  <code>t_react</code>, and add <code>CautiousAMR</code> to <code>ExampleRobots/package.order</code>.
+  Nothing else needs changing: it appears in the page's Robot list, and <code>npm test</code>'s "every
+  robot in every scenario" test includes it.</li>
   <li><strong>Autonomy.</strong> In the demo, choose "person steps out suddenly" and "navigation plus
   safety layer", tick the fault checkbox, and set the robot's speed to 2 m/s. The robot reaches the
   person. Now lengthen the protective field until it stops in time again. Real safety scanners switch

@@ -107,7 +107,7 @@ The prototype runs the two-layer robot (navigation plus a safety layer, see
 
 | Piece | File |
 |---|---|
-| The robot's body, the plant, in Modelica. Its acceleration is an `input`. | `ExampleRobots.ControlledAMR` in [`src/models/robots/ExampleRobots.mo`](../src/models/robots/ExampleRobots.mo) |
+| The robot's body, the plant, in Modelica. Its acceleration is an `input`. | `ExampleRobots.ControlledAMR` in [`src/models/ExampleRobots/ControlledAMR.mo`](../src/models/ExampleRobots/ControlledAMR.mo) |
 | The controller in C: the same two layers as `ExampleRobots.TwoLayerAMR`, as discrete-time code, exporting FMI 3.0's co-simulation functions | [`src/controllers/ExampleTwoLayer/controller.c`](../src/controllers/ExampleTwoLayer/controller.c) |
 | The compiled controller, about 3 KB of WebAssembly, committed as a vendor would deliver it | `src/controllers/ExampleTwoLayer/controller.wasm` (rebuild with `npm run build:controllers`) |
 | The controller's model description: its variables (parameters, inputs, output, recorded events) by value reference, and its sample period, in the structure of FMI 3.0's `modelDescription.xml`, plus how it connects to a robot body | [`src/controllers/ExampleTwoLayer/modelDescription.json`](../src/controllers/ExampleTwoLayer/modelDescription.json) |

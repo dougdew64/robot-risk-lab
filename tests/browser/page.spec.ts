@@ -151,6 +151,8 @@ test("each run is assessed: outcome, harm ratings and near-miss measures, marked
   await expect(page.getByText("Contact with the lower leg")).toContainText("peak pressure 209 kPa (Good)");
   await expect(page.getByText("Contact with the lower leg")).toContainText("its worst measure: Poor");
   await expect(page.getByText("Placeholder values")).toBeVisible();
+  // Every result says which model versions it used.
+  await expect(page.getByText("Models: ")).toHaveText("Models: ExampleRobots 0.1.0, ExampleScenarios 0.1.0, RiskLab 0.2.0.");
 });
 
 test("a near miss is reported as a surrogate measure", async ({ page }) => {

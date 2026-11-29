@@ -1,5 +1,5 @@
 // The controllers available to the page, by name (the `controller` of a robot
-// in CATALOG, in src/study.js). Each is a model description (in the structure
+// in the catalog, named by its annotation __RiskLab(controller = ...)). Each is a model description (in the structure
 // of FMI 3.0's modelDescription.xml) plus a compiled WebAssembly module with
 // FMI 3.0's co-simulation functions; `?url` makes Vite copy the .wasm into the
 // built site and give its address, so the worker can fetch it.

@@ -5,12 +5,13 @@
 // The same code runs plans in the browser (the demo page's study plans
 // section): only how the files are found differs.
 
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 
 import * as rumoca from "@cognipilot/rumoca";
 import { parseSimulation } from "../src/simulation.js";
-import { CATALOG, composeStudy, parseParameters } from "../src/study.js";
+import { checkVersions, composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.js";
+import { readController, readLibrary } from "./library.mjs";
 import { controllerInputs, controllerParameters, runCoSimulation } from "../src/cosim.js";
 import { expandPlan, runPlan, summarize } from "../src/sweep.js";
 
@@ -27,13 +28,10 @@ const read = (path) => JSON.parse(readFileSync(path, "utf8"));
 const root = new URL("../", import.meta.url);
 rumoca.initSync({ module: readFileSync(new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"))) });
 
-const models = new URL("src/models/", root);
-const library = [
-  readFileSync(new URL("RiskLab.mo", models), "utf8"),
-  ...["robots/", "scenarios/"].flatMap((dir) =>
-    readdirSync(new URL(dir, models)).filter((f) => f.endsWith(".mo")).map((f) => readFileSync(new URL(dir + f, models), "utf8")),
-  ),
-];
+const library = readLibrary();
+const versions = checkVersions(library);
+registerLibrary(rumoca, library);
+const CATALOG = discoverCatalog(library);
 
 const plan = read(planPath);
 const base = dirname(resolve(planPath));
@@ -49,18 +47,18 @@ const scenario = CATALOG.scenarios.find((s) => s.model === plan.scenario);
 if (!robot || !scenario) throw new Error("the plan's robot and scenario must be in the catalog");
 
 let parameters, simulate;
+let controllerVersion = null;
 const choice = { robot: plan.robot, scenario: plan.scenario };
 if (robot.controller) {
-  const dir = new URL(`src/controllers/${robot.controller}/`, root);
-  const manifest = read(new URL("modelDescription.json", dir));
-  const controller = (await WebAssembly.instantiate(readFileSync(new URL("controller.wasm", dir)))).instance.exports;
+  const { manifest, controller } = await readController(robot.controller);
+  controllerVersion = `${manifest.modelName} ${manifest.version}`;
   const inputs = controllerInputs(manifest);
-  const listing = composeStudy(library, choice, { inputs, holdInputsAtZero: true });
+  const listing = composeStudy(choice, { inputs, holdInputsAtZero: true });
   parameters = [...parseParameters(rumoca.model_parameter_metadata(listing.source, listing.model)), ...controllerParameters(manifest)];
-  const study = composeStudy(library, choice, { inputs });
+  const study = composeStudy(choice, { inputs });
   simulate = (overrides) => runCoSimulation({ rumoca, ...study, manifest, controller, overrides, tEnd: 60 });
 } else {
-  const study = composeStudy(library, choice);
+  const study = composeStudy(choice);
   parameters = parseParameters(rumoca.model_parameter_metadata(study.source, study.model));
   simulate = (overrides) =>
     parseSimulation(rumoca.simulate_model(study.source, study.model, 60, 0.001, "auto", JSON.stringify(overrides)));
@@ -83,6 +81,8 @@ const summary = summarize(results);
 console.log(`${plan.title} (${((performance.now() - started) / 1000).toFixed(1)} s)`);
 console.log(`files: insurer ${files.insurer.name} ${files.insurer.version}, vendor ${files.vendor.name} ` +
   `${files.vendor.version}, operator ${files.operator.name} ${files.operator.version}`);
+console.log(`models: ${Object.entries(versions).map(([p, v]) => `${p} ${v}`).join(", ")}` +
+  (controllerVersion ? `; controller ${controllerVersion}` : ""));
 console.log(`runs: ${summary.runs}  (${plan.method}${plan.method === "stochastic" ? `, seed ${plan.seed ?? 1}` : ""})`);
 console.log(`outcomes: avoided ${summary.outcomes.avoided}, mitigated ${summary.outcomes.mitigated}, ` +
   `not mitigated ${summary.outcomes.notMitigated}`);
@@ -94,7 +94,7 @@ if (summary.worstContact) {
     `with ${JSON.stringify(pick(c.overrides, Object.keys(files.insurer.parameters), files))}`);
 }
 if (outPath) {
-  writeFileSync(outPath, JSON.stringify({ plan, summary, results }, null, 2));
+  writeFileSync(outPath, JSON.stringify({ plan, versions: { packages: versions, controller: controllerVersion }, summary, results }, null, 2));
   console.log(`results written to ${outPath}`);
 }
 

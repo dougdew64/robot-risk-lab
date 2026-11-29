@@ -12,32 +12,27 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
 import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
-import { CATALOG, RUN_CONTROL_PARAMETERS, composeStudy, parseParameters } from "../src/study.js";
+import { checkVersions, compatible, composeStudy, discoverCatalog, packageVersions, parseParameters, registerLibrary, RUN_CONTROL_PARAMETERS } from "../src/study.js";
+import { readLibrary } from "../scripts/library.mjs";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
 
-// The library: the shared interfaces plus every robot and scenario file.
-// The browser app gathers the same files (see src/App.tsx).
-const models = new URL("../src/models/", import.meta.url);
-const library = [
-  readFileSync(new URL("RiskLab.mo", models), "utf8"),
-  ...["robots/", "scenarios/"].flatMap((dir) =>
-    readdirSync(new URL(dir, models))
-      .filter((f) => f.endsWith(".mo"))
-      .map((f) => readFileSync(new URL(dir + f, models), "utf8")),
-  ),
-];
+// The model library (src/models, in Modelica's standard package layout),
+// registered with Rumoca once; then a study needs only its own few lines.
+const library = readLibrary();
+registerLibrary(rumoca, library);
+const CATALOG = discoverCatalog(library);
 
 const choice = { robot: "ExampleRobots.SimpleAMR", scenario: "ExampleScenarios.PersonAhead" };
 
 /** Simulates SimpleAMR in PersonAhead with the given overrides. */
 function study(overrides = {}) {
-  const { source, model } = composeStudy(library, choice);
+  const { source, model } = composeStudy(choice);
   return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
 }
 
@@ -90,7 +85,7 @@ test("the scenario ends the run once the robot has stopped", () => {
 });
 
 test("the study's parameters are read from the models", () => {
-  const { source, model } = composeStudy(library, choice);
+  const { source, model } = composeStudy(choice);
   const params = parseParameters(rumoca.model_parameter_metadata(source, model));
   const names = params.map((p) => p.name).sort();
   assert.deepEqual(names, [
@@ -112,7 +107,7 @@ test("every robot in the catalog runs in every scenario in the catalog", () => {
   // Robots driven by a controller run as co-simulations: see cosim.test.mjs.
   for (const scenario of CATALOG.scenarios) {
     for (const robot of CATALOG.robots.filter((r) => !r.controller)) {
-      const { source, model } = composeStudy(library, { scenario: scenario.model, robot: robot.model });
+      const { source, model } = composeStudy({ scenario: scenario.model, robot: robot.model });
       const run = parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", "{}"));
       assert.ok(run.time.length > 1, `${robot.model} in ${scenario.model}`);
     }
@@ -120,7 +115,7 @@ test("every robot in the catalog runs in every scenario in the catalog", () => {
 });
 
 test("a study refuses names that are not Modelica class names", () => {
-  assert.throws(() => composeStudy(library, { ...choice, robot: "x; end Study; model Evil" }));
+  assert.throws(() => composeStudy({ ...choice, robot: "x; end Study; model Evil" }));
 });
 
 // ---------------------------------------------------------------------------
@@ -134,7 +129,7 @@ const stepsOut = { robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenari
 
 /** Simulates a study given as { robot, scenario } with the given overrides. */
 function run(which, overrides = {}) {
-  const { source, model } = composeStudy(library, which);
+  const { source, model } = composeStudy(which);
   return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
 }
 
@@ -211,10 +206,70 @@ test("the simple robot in the step-out scenario detects the person the moment th
 });
 
 test("a Boolean parameter is reported as Boolean, so the page can offer a checkbox", () => {
-  const { source, model } = composeStudy(library, twoLayer);
+  const { source, model } = composeStudy(twoLayer);
   const params = parseParameters(rumoca.model_parameter_metadata(source, model));
   const fault = params.find((p) => p.name === "robot.navFault");
   assert.equal(fault?.boolean, true);
   assert.equal(fault?.defaultValue, 0);
   assert.equal(params.find((p) => p.name === "robot.a_nav")?.boolean, false);
+});
+
+// ---------------------------------------------------------------------------
+// The library: Modelica's standard package layout, discovery and versions.
+
+test("the library is in Modelica's standard package layout, and Rumoca reads it", () => {
+  assert.ok(library["RiskLab/package.mo"], "a package is a folder with a package.mo");
+  assert.match(library["ExampleRobots/SimpleAMR.mo"], /^within ExampleRobots;/, "each class is a file with a within clause");
+  // Rumoca lists the registered classes, with the right hierarchy.
+  const names = [];
+  const walk = (classes) => classes.forEach((c) => { names.push(c.qualified_name); walk(c.children ?? []); });
+  walk(JSON.parse(rumoca.list_classes()).classes);
+  for (const name of ["RiskLab.Interfaces.MobileRobot", "ExampleRobots.SimpleAMR", "ExampleScenarios.PersonStepsOut"]) {
+    assert.ok(names.includes(name), name);
+  }
+});
+
+test("the catalog is discovered from the models, in each package's package.order", () => {
+  assert.deepEqual(CATALOG.robots, [
+    { model: "ExampleRobots.SimpleAMR", title: "Example: simple mobile robot" },
+    { model: "ExampleRobots.TwoLayerAMR", title: "Example: navigation plus safety layer" },
+    { model: "ExampleRobots.ControlledAMR", title: "Example: navigation plus safety layer, controller in C (WebAssembly)", controller: "ExampleTwoLayer" },
+  ]);
+  assert.deepEqual(CATALOG.scenarios, [
+    { model: "ExampleScenarios.PersonAhead", title: "Example: person standing ahead", bodyRegion: "LowerLeg" },
+    { model: "ExampleScenarios.PersonStepsOut", title: "Example: person steps out suddenly", bodyRegion: "LowerLeg" },
+  ]);
+});
+
+test("discovery finds a newly added robot and scenario with no other change", () => {
+  const extended = {
+    ...library,
+    "VendorX/package.mo": 'package VendorX "A vendor"\n  annotation(version = "1.0.0", uses(RiskLab(version = "0.2.0")));\nend VendorX;',
+    "VendorX/Fast.mo": 'within VendorX;\nmodel Fast "VendorX: fast robot"\n  extends RiskLab.Interfaces.MobileRobot(speedLimit = 3, m = 300, bumperStiffness = 1e5, contactArea = 0.02);\nequation\n  der(x) = v;\n  der(v) = 0;\nend Fast;',
+    "VendorX/Base.mo": 'within VendorX;\npartial model Base "Not a robot: partial"\n  extends RiskLab.Interfaces.MobileRobot;\nend Base;',
+  };
+  const catalog = discoverCatalog(extended);
+  assert.ok(catalog.robots.some((r) => r.model === "VendorX.Fast" && r.title === "VendorX: fast robot"));
+  assert.ok(!catalog.robots.some((r) => r.model === "VendorX.Base"), "partial models aren't robots");
+});
+
+test("every package declares its version, and the interface version it uses", () => {
+  assert.deepEqual(checkVersions(library), { ExampleRobots: "0.1.0", ExampleScenarios: "0.1.0", RiskLab: "0.2.0" });
+  assert.deepEqual(packageVersions(library).ExampleRobots.uses, { RiskLab: "0.2.0" });
+});
+
+test("versions are compatible under semantic versioning; before 1.0.0, every minor version may break", () => {
+  assert.equal(compatible("1.4.2", "1.2.0"), true, "a newer minor version adds, without breaking");
+  assert.equal(compatible("1.1.0", "1.2.0"), false, "an older minor version may lack what's needed");
+  assert.equal(compatible("2.0.0", "1.2.0"), false, "a new major version breaks");
+  assert.equal(compatible("0.2.5", "0.2.0"), true);
+  assert.equal(compatible("0.3.0", "0.2.0"), false);
+});
+
+test("a package built against an incompatible interface version is refused", () => {
+  const stale = {
+    ...library,
+    "ExampleRobots/package.mo": library["ExampleRobots/package.mo"].replace('RiskLab(version = "0.2.0")', 'RiskLab(version = "0.1.0")'),
+  };
+  assert.throws(() => checkVersions(stale), /ExampleRobots was built against RiskLab 0\.1\.0, but the library has RiskLab 0\.2\.0/);
 });

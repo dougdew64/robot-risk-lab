@@ -9,12 +9,13 @@ question; each section notes how.
 
 ## What exists
 
-- [`src/models/RiskLab.mo`](../src/models/RiskLab.mo): the shared interface,
+- [`src/models/RiskLab/`](../src/models/RiskLab/): the shared interface,
   `RiskLab.Interfaces.MobileRobot`, version 0.1.
-- [`src/models/robots/ExampleRobots.mo`](../src/models/robots/ExampleRobots.mo): two example
+- [`src/models/ExampleRobots/`](../src/models/ExampleRobots/): three example
   robots. `SimpleAMR` brakes once an obstacle is within sensor range. `TwoLayerAMR` has navigation
-  plus a separate safety layer, and a navigation fault can be injected.
-- [`src/models/scenarios/ExampleScenarios.mo`](../src/models/scenarios/ExampleScenarios.mo): two
+  plus a separate safety layer, and a navigation fault can be injected. `ControlledAMR` is a robot
+  body driven by a controller in C, compiled to WebAssembly.
+- [`src/models/ExampleScenarios/`](../src/models/ExampleScenarios/): two
   example scenarios. In `PersonAhead`, a person stands in the robot's path. In `PersonStepsOut`, a
   person steps suddenly into it.
 - [`src/study.js`](../src/study.js): composes a study as
@@ -127,7 +128,7 @@ raises crash risk, and that the most severe near-crashes are the best surrogates
 | Piece | Where | IIHS counterpart |
 |---|---|---|
 | Measurements: contact speed (`impactSpeed`), distance to the person over time (`gap`) | each scenario model | the test protocol and its instrumented dummy |
-| Body region struck | `bodyRegion` of each scenario in `CATALOG` ([`src/study.js`](../src/study.js)) | the protocol's choice of dummy |
+| Body region struck | each scenario's annotation `__RiskLab(bodyRegion = ...)` | the protocol's choice of dummy |
 | Body-region effective masses and stiffnesses (**placeholders**) | [`src/assessment/body-regions.json`](../src/assessment/body-regions.json) | dummy and injury research |
 | Contact force and pressure from the measurements, closest approach, outcome category | [`src/assessment.js`](../src/assessment.js) | criteria computed from dummy readings, such as HIC from accelerations |
 | Limits, rating boundaries, near-miss threshold (**placeholders**) | [`src/assessment/rating-guidelines.json`](../src/assessment/rating-guidelines.json), versioned | the rating guidelines |
@@ -339,35 +340,38 @@ the robot's real software in the loop.
 
 ## 6. How contributions are organized
 
-**Today (provisional).** One Modelica package per contributor, one file per package:
+**Today.** Contributions are Modelica packages in `src/models/`, in Modelica's standard layout (see
+below). Controllers live in `src/controllers/<name>/`, each a compiled `controller.wasm` plus a
+`modelDescription.json` (and, for the example, its C source); a robot names its controller in its
+annotation `__RiskLab(controller = ...)`.
 
-- `src/models/RiskLab.mo`: the shared interfaces, owned by this project.
-- `src/models/robots/`: robot packages (today, `ExampleRobots`).
-- `src/models/scenarios/`: scenario packages (today, `ExampleScenarios`).
+**Decided on 2026-11-29.** The first three are implemented; the fourth applies once there are real
+contributors.
 
-The page and the tests gather every file in these folders. The list of robots and scenarios to
-offer is `CATALOG` in [`src/study.js`](../src/study.js); their parameters come from the models
-themselves.
-
-Controllers live in `src/controllers/<name>/`, each a compiled `controller.wasm` plus a
-`modelDescription.json` (and, for the example, its C source). A robot in the catalog names its
-controller.
-
-**Decided on 2026-11-29, not yet implemented.**
-
-- **Directory layout: Modelica's standard package structure.** Contributions use the standard way of
+- **Directory layout: Modelica's standard package structure. Implemented.** Contributions use the standard way of
   splitting a package across files and folders (`package.mo` files and `within` clauses), as the
-  Modelica Standard Library does. First, check that Rumoca's source-root functions support it:
-  `simulate_model` takes a single source string.
-- **Versioning: Modelica's own annotations, with semantic versioning.** Each package declares its
+  Modelica Standard Library does, with a `package.order` file giving each package's order. Rumoca
+  supports it: the files are registered once with `sync_workspace_sources` (`registerLibrary` in
+  [`src/study.js`](../src/study.js)), after which simulation, parameter listing and stepped sessions
+  can all use them, and a study needs only its own few lines. Registering once is about 2.4 times
+  faster per run than passing the files with every call.
+- **Versioning: Modelica's own annotations, with semantic versioning. Implemented.** Each package declares its
   version (`annotation(version = "...")`) and the interface version it was built against
   (`annotation(uses(RiskLab(version = "0.2.0")))`). A major version change means a breaking change.
-  Every result records the version of every package it used, and the robot's software version. Study
-  plans already record their files' versions.
-- **The catalog is discovered from the models.** A model that extends the robot interface is a robot;
+  `checkVersions` refuses a library in which a package was built against an incompatible version;
+  before 1.0.0, every minor version may break compatibility. Every result (a single run on the page,
+  a study plan's summary, `npm run sweep`) records the version of every package it used and, for a
+  robot driven by a controller, the controller's version, which stands for the robot's software
+  version.
+- **The catalog is discovered from the models. Implemented.** A model that extends the robot interface is a robot;
   a model with a `RobotModel` slot is a scenario; titles come from the models' description strings.
-  Rumoca's class-listing functions may support this, but haven't been tried.
-- **Contributions live in their own repositories.** Like most Modelica libraries, vendors' and
+  Properties for this project are in a *vendor annotation*, the Modelica standard's place for
+  tool-specific information: `annotation(__RiskLab(controller = "..."))` on a robot driven by a
+  controller, and `annotation(__RiskLab(bodyRegion = "..."))` on a scenario. Discovery
+  (`discoverCatalog` in [`src/study.js`](../src/study.js)) reads each class file's source: Rumoca's
+  `list_classes` lists classes, but doesn't report what a class extends or its annotations.
+- **Contributions live in their own repositories.** (Applies once there are real contributors; the
+  example packages stay here.) Like most Modelica libraries, vendors' and
   insurers' packages live in their own repositories, versioned independently and loaded by version.
   This repository keeps the shared interface (`RiskLab`), the assessment and the examples. Changes to
   the shared interface go through this project, with version numbers, because everyone depends on it.
