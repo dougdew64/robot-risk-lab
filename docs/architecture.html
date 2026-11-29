@@ -97,13 +97,24 @@ the example.</p>
         <li><a href="#react">React</a></li>
         <li><a href="#workers">Web Workers</a></li>
         <li><a href="#wasm">WebAssembly and Rumoca</a></li>
-        <li><a href="#modelica">Modelica</a></li>
+        <li><a href="#modelica">Modelica</a>, including <a href="#split">robots and scenarios</a></li>
         <li><a href="#node">Node.js and npm</a></li>
         <li><a href="#vite">Vite</a></li>
         <li><a href="#tests">The tests: <code>node:test</code> and Playwright</a></li>
       </ol>
     </li>
-    <li><a href="#dev-vs-build">Development, building and publishing</a></li>
+    <li><a href="#dev-vs-build">Development mode and the production build</a></li>
+    <li><a href="#publishing">From your computer to the world: git, GitHub, Actions and Pages</a>
+      <ol>
+        <li><a href="#journey">The journey, in one picture</a></li>
+        <li><a href="#git">Git and GitHub</a></li>
+        <li><a href="#pages">GitHub Pages</a></li>
+        <li><a href="#base">Why the base path matters</a></li>
+        <li><a href="#actions">GitHub Actions and the workflow file</a></li>
+        <li><a href="#setup">The one-time setup</a></li>
+        <li><a href="#loop">Your day-to-day loop</a></li>
+      </ol>
+    </li>
     <li><a href="#glossary">Glossary</a></li>
     <li><a href="#try">Things to try</a></li>
   </ol>
@@ -130,11 +141,19 @@ happens.</p>
   outcomes.</li>
 </ul>
 
-<p><strong>Today</strong> the project has its first robot model, <code>EmergencyStop.mo</code>, and a
-page that runs it once with values you choose. There are no scenario models or sweeps yet. This doc
-uses EmergencyStop as its worked example throughout. It's small enough to understand completely,
-and the machinery that runs it (the page, the worker, Rumoca and the tests) is the same machinery
-that bigger models will use.</p>
+<p>Robot models and scenario models are kept <strong>separate, but combined for simulation</strong>.
+Robot vendors would contribute robot models of their products. Insurers would contribute scenario
+models: in effect, a <strong>test suite</strong> they can run against any robot when designing an
+insurance product. The project learns from precedents such as IIHS, the insurer-funded institute that
+crash-tests cars. The open design questions are tracked in
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>.</p>
+
+<p><strong>Today</strong> the split works, with one example of each: an example robot and an example
+scenario, combined into a <em>study</em> and run by a page that runs it once with values you choose.
+There are no real contributed models and no sweeps yet. The project also keeps
+<code>EmergencyStop.mo</code>, the original single, self-contained model. This guide uses it to
+introduce Modelica, because it's small enough to understand completely, then shows how the same
+physics is split into a robot and a scenario (<a href="#split">section 5.7</a>).</p>
 
 <h3>The worked example: an emergency stop</h3>
 
@@ -182,8 +201,9 @@ Because the exact answer is known, the project's tests can check that the simula
 Later, models will be too complicated to solve by hand, and the simulator will be the only way to get
 an answer.</p>
 
-<p>Today's page is built around this model. It asks for five numbers (robot mass, speed, reaction delay, braking deceleration and
-the person's distance), runs the simulation <em>inside your browser</em>, and reports the result:</p>
+<p>The page asks for these numbers (the person's distance and the robot's speed, mass, sensor range,
+reaction delay and braking), runs the simulation <em>inside your browser</em>, and reports the
+result:</p>
 
 <pre><code>Stops after 1.60 m in 1.30 s.
 Reaches the person at 1.55 m/s, carrying 1680 J of kinetic energy.</code></pre>
@@ -197,23 +217,32 @@ models and sweep logic are added.</p>
 <table>
   <tr><th>File</th><th>Language</th><th>Its job</th></tr>
   <tr><td colspan="3"><strong>The physics: Modelica models</strong></td></tr>
-  <tr><td><code>src/models/EmergencyStop.mo</code></td><td>Modelica</td><td>The first robot model: a robot braking to a stop, described as equations.</td></tr>
+  <tr><td><code>src/models/RiskLab.mo</code></td><td>Modelica</td><td>The shared interface: what every mobile robot must provide to a scenario, and what it receives.</td></tr>
+  <tr><td><code>src/models/robots/</code></td><td>Modelica</td><td>Robot models, one package per contributor. Today: <code>ExampleRobots.mo</code>, standing in for a vendor.</td></tr>
+  <tr><td><code>src/models/scenarios/</code></td><td>Modelica</td><td>Scenario models, one package per contributor. Today: <code>ExampleScenarios.mo</code>, standing in for an insurer.</td></tr>
+  <tr><td><code>src/models/EmergencyStop.mo</code></td><td>Modelica</td><td>The original single, self-contained model, kept as the simplest teaching example.</td></tr>
   <tr><td colspan="3"><strong>The web page</strong></td></tr>
   <tr><td><code>index.html</code></td><td>HTML</td><td>The empty page the browser loads first. It just points at <code>main.tsx</code>.</td></tr>
   <tr><td><code>src/main.tsx</code></td><td>TypeScript + JSX</td><td>Starts React and puts the app on the page.</td></tr>
   <tr><td><code>src/App.tsx</code></td><td>TypeScript + JSX</td><td>The form, the Simulate button and the results: everything you see.</td></tr>
   <tr><td><code>src/rumoca.worker.ts</code></td><td>TypeScript</td><td>Runs the simulator in the background so the page never freezes.</td></tr>
-  <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output. <code>parseSimulation</code> works for any model; <code>stoppingFacts</code> and <code>impactAt</code> are specific to EmergencyStop. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Combines a robot and a scenario into a study; lists the robots and scenarios on offer. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output: the whole run, where the robot stopped, a variable's final value. Shared by the page and the tests.</td></tr>
   <tr><td colspan="3"><strong>The tests</strong></td></tr>
-  <tr><td><code>tests/smoke.test.mjs</code></td><td>JavaScript</td><td>Runs the model in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
+  <tr><td><code>tests/smoke.test.mjs</code></td><td>JavaScript</td><td>Runs EmergencyStop in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
+  <tr><td><code>tests/study.test.mjs</code></td><td>JavaScript</td><td>Runs studies in Node.js and checks them against exact formulas; runs every robot in every scenario.</td></tr>
   <tr><td><code>tests/browser/page.spec.ts</code></td><td>TypeScript</td><td>Opens the real page in Firefox and Chromium, clicks Simulate and checks the text it shows.</td></tr>
+  <tr><td colspan="3"><strong>Documentation</strong></td></tr>
+  <tr><td><code>README.md</code></td><td>Markdown</td><td>The repository's front page on GitHub.</td></tr>
+  <tr><td><code>docs/architecture.html</code></td><td>HTML</td><td>This guide.</td></tr>
+  <tr><td><code>docs/design-questions.md</code></td><td>Markdown</td><td>The open design questions about robots and scenarios, and what each step has decided.</td></tr>
   <tr><td colspan="3"><strong>Configuration</strong></td></tr>
   <tr><td><code>package.json</code></td><td>JSON</td><td>The project's name, its dependencies and its commands (<code>npm test</code>, <code>npm run dev</code>, …).</td></tr>
   <tr><td><code>package-lock.json</code></td><td>JSON</td><td>The exact version of every dependency, so every install is identical. Written by npm; you don't edit it.</td></tr>
   <tr><td><code>tsconfig.json</code></td><td>JSON</td><td>Settings for the TypeScript type checker.</td></tr>
   <tr><td><code>vite.config.ts</code></td><td>TypeScript</td><td>Settings for Vite, the tool that serves and builds the page.</td></tr>
   <tr><td><code>playwright.config.ts</code></td><td>TypeScript</td><td>Settings for Playwright: which browsers to test and how to start the page.</td></tr>
-  <tr><td><code>.github/workflows/pages.yml</code></td><td>YAML</td><td>Instructions for GitHub: on every push, test, build and publish the site (<a href="#publishing">section 6</a>).</td></tr>
+  <tr><td><code>.github/workflows/pages.yml</code></td><td>YAML</td><td>Instructions for GitHub: on every push, test, build and publish the site (<a href="#actions">section 7.5</a>).</td></tr>
 </table>
 
 <p>Two folders appear when you run things, and neither is saved in git: <code>node_modules/</code>
@@ -312,18 +341,21 @@ more detail.</p>
 <!-- ============================================================ -->
 <h2 id="click">4. Following one click, start to finish</h2>
 
-<p>The best way to understand the code is to follow what happens when you press <em>Simulate</em> on
-today's page, with the EmergencyStop model.
-Each step names the file and quotes the code that does the work.</p>
+<p>The best way to understand the code is to follow what happens when you open the page and press
+<em>Simulate</em>, with the example robot in the example scenario. Each step names the file and
+quotes the code that does the work.</p>
 
 <ol class="steps">
 <li>
 <p><strong>The page loads, and the worker starts.</strong> When <code>App</code> first appears on
-screen, it creates the worker. Creating it is what makes the browser download the simulator.</p>
+screen, it creates the worker and sets up <code>w.onmessage</code>, the function that handles every
+message the worker sends back. Creating the worker is what makes the browser download the
+simulator.</p>
 <p class="file">src/App.tsx</p>
 <pre><code>useEffect(() =&gt; {
   const w = new Worker(new URL("./rumoca.worker.ts", import.meta.url), { type: "module" });
   worker.current = w;
+  w.onmessage = (event: MessageEvent&lt;WorkerMessage&gt;) =&gt; { ... };
   return () =&gt; w.terminate();   <span class="c">// clean-up: stop the worker if App goes away</span>
 }, []);</code></pre>
 <p>Inside the worker, the first thing that runs is <code>init()</code>, which fetches the
@@ -335,63 +367,73 @@ ready.then(
   () =&gt; send({ kind: "ready" }),
   (error) =&gt; send({ kind: "load-failed", error: String(error) }),
 );</code></pre>
-<p>You can press Simulate before loading finishes; the worker simply waits for loading to complete
-before it runs the simulation.</p>
+</li>
+
+<li>
+<p><strong>The page composes a study and asks what its parameters are.</strong> The page starts with
+the first robot and the first scenario in the catalog. <code>composeStudy</code> joins every model
+file together and adds a two-line <em>study</em> model that places the robot into the scenario:</p>
+<p class="file">generated by composeStudy in src/study.js</p>
+<pre><code>model Study "ExampleRobots.SimpleAMR in ExampleScenarios.PersonAhead"
+  extends ExampleScenarios.PersonAhead(redeclare model RobotModel = ExampleRobots.SimpleAMR);
+end Study;</code></pre>
+<p>The page sends that to the worker as a <code>describe</code> request. The worker calls Rumoca's
+<code>model_parameter_metadata</code>, which compiles the study and lists every parameter that can be
+changed, read straight from the Modelica files. One entry looks like this (abridged):</p>
+<pre><code>{ "name": "robot.a_brake", "defaultValue": 2.0, "unit": "m/s2", "min": "0.1",
+  "description": "Braking deceleration" }</code></pre>
+<p>The page builds its form from that list. Names starting with <code>robot.</code> go under
+"Robot"; the rest go under "Scenario". The page has no list of fields of its own, so a new robot with
+different parameters needs no change to the page.</p>
 </li>
 
 <li>
 <p><strong>You type numbers.</strong> Each keystroke updates the app's <em>state</em>, a variable
 React watches. When state changes, React redraws the form so it shows the new value.</p>
-<pre><code>onChange={(e) =&gt; setParams({ ...params, [f.key]: Number(e.target.value) })}</code></pre>
+<pre><code>onChange={(e) =&gt; setValues({ ...values, [p.name]: e.target.valueAsNumber })}</code></pre>
 </li>
 
 <li>
-<p><strong>You click Simulate.</strong> The form's submit handler calls <code>simulate()</code>,
-which builds a request and posts it to the worker. The request contains the model's source code
-(as a string), the model's name, how long to simulate, how often to record a value, and your numbers
-as <em>overrides</em> for the model's default parameters.</p>
-<pre><code>const tEnd = params.t_react + params.v0 / params.a_brake + 1;   <span class="c">// long enough to stop, plus 1 s</span>
-const request: SimulateRequest = {
-  source,                         <span class="c">// the text of EmergencyStop.mo</span>
-  model: "EmergencyStop",
-  tEnd,
-  dt: 0.001,                      <span class="c">// record a value every millisecond</span>
-  overrides: { m: params.m, v0: params.v0, t_react: params.t_react, a_brake: params.a_brake },
-};
-pending.current = params;         <span class="c">// remember the inputs, to interpret the reply</span>
-setResult({ kind: "running" });   <span class="c">// the button now says "Simulating…"</span>
-w.postMessage(request);</code></pre>
-<p>Before any of this, <code>simulate()</code> checks that the braking deceleration is greater than
-zero. Otherwise the robot would never stop, and the page shows an explanation instead.</p>
+<p><strong>You click Simulate.</strong> The form's submit handler calls <code>simulate()</code>. It
+first checks each value against the limits the models declare (for example, braking deceleration must
+be at least 0.1 m/s²), and explains any problem in words. Then it sends a <code>simulate</code>
+request: the same composed study, how long to simulate at most, how often to record a value, and your
+numbers as <em>overrides</em> for the models' defaults.</p>
+<pre><code>setResult({ kind: "running" });   <span class="c">// the button now says "Simulating…"</span>
+post({ kind: "simulate", ...composeStudy(LIBRARY, choice), tEnd: MAX_DURATION, dt: 0.001, overrides: values });</code></pre>
+<p>The overrides use the names from step 2, such as
+<code>{ "personDistance": 1, "robot.a_brake": 2, ... }</code>. <code>post</code> gives each request
+a new id number.</p>
 </li>
 
 <li>
 <p><strong>The worker runs the simulation.</strong> It waits for <code>init()</code> to finish if it
 hasn't yet, then hands everything to Rumoca. Rumoca compiles the Modelica text, solves the equations
-from time 0 to <code>tEnd</code>, and returns the results as a JSON string. The worker posts that
-string back.</p>
+from time 0, and returns the results as a JSON string. The scenario decides when its test is over:
+it ends the run as soon as the robot has stopped, rather than running to <code>MAX_DURATION</code>.
+The worker posts the result back with the request's id.</p>
 <p class="file">src/rumoca.worker.ts</p>
 <pre><code>await ready;
-const raw = simulate_model(source, model, tEnd, dt, "auto", JSON.stringify(overrides));
-reply = { ok: true, raw };
+const raw = ... simulate_model(request.source, request.model, request.tEnd, request.dt, "auto",
+                               JSON.stringify(request.overrides));
 ...
-send({ kind: "reply", reply });</code></pre>
+send({ kind: "simulated", id: request.id, outcome });</code></pre>
 <p>The <code>"auto"</code> argument lets Rumoca choose which numerical solver to use.</p>
 </li>
 
 <li>
-<p><strong>The page reads the result.</strong> Back on the main thread, the reply arrives in
-<code>w.onmessage</code>, the message handler <code>App</code> set up when it created the worker. It
-checks the message's <code>kind</code> (<code>"ready"</code>, <code>"load-failed"</code> or
-<code>"reply"</code>) and, for a reply, uses three functions from <code>simulation.js</code> to turn the raw JSON
-into answers:</p>
+<p><strong>The page reads the result.</strong> Back on the main thread, <code>w.onmessage</code>
+first checks the id. If you changed the robot or scenario after sending the request, the reply is out
+of date and is ignored. Otherwise, functions from <code>simulation.js</code> turn the raw JSON into
+answers:</p>
 <ul>
   <li><code>parseSimulation</code> turns the JSON into a list of times plus one list of values for
-  each variable (<code>x</code>, <code>v</code>, <code>E</code>).</li>
-  <li><code>stoppingFacts</code> scans the speed list for the first moment it reaches zero, and reads
-  off the distance and time at that moment.</li>
-  <li><code>impactAt</code> scans the distance list for the moment the robot reaches the person, and
-  reads off the speed there. If the robot stopped first, it returns <code>null</code>.</li>
+  each variable (<code>robot.x</code>, <code>robot.v</code>, <code>gap</code>, ...).</li>
+  <li><code>stoppingFacts(run, "robot.")</code> scans the robot's speed for the first moment it
+  reaches zero, and reads off the distance and time at that moment. It works for any robot, because
+  every robot provides <code>x</code> and <code>v</code> through the shared interface.</li>
+  <li><code>finalValue(run, "impactSpeed")</code> reads an outcome the scenario recorded: the
+  robot's speed when it reached the person, or 0 if it stopped short.</li>
 </ul>
 </li>
 
@@ -403,10 +445,10 @@ now includes the result paragraphs.</p>
 </ol>
 
 <div class="key">
-<p><span class="label">The one idea to take away.</span> The page never computes physics itself. It
-packages a request, a separate thread runs a general-purpose simulator on it, and the page interprets
-the numbers that come back. Swap in a different <code>.mo</code> file and the same machinery
-simulates something else.</p>
+<p><span class="label">The one idea to take away.</span> The page never computes physics itself, and
+doesn't even know which parameters a model has until it asks. It composes a study, a separate thread
+runs a general-purpose simulator on it, and the page interprets the numbers that come back. Choose a
+different robot or scenario and the same machinery simulates something else.</p>
 </div>
 
 <!-- ============================================================ -->
@@ -446,7 +488,7 @@ file uses it by <code>import</code>ing it. No more global variables shared betwe
 <p class="file">src/simulation.js shares a function…</p>
 <pre><code>export function parseSimulation(raw) { ... }</code></pre>
 <p class="file">…and src/App.tsx uses it</p>
-<pre><code>import { impactAt, parseSimulation, stoppingFacts } from "./simulation.js";</code></pre>
+<pre><code>import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";</code></pre>
 
 <p><strong><code>const</code> and <code>let</code></strong> replace <code>var</code>.
 <code>const</code> means the name can't be reassigned; <code>let</code> means it can.</p>
@@ -455,11 +497,11 @@ file uses it by <code>import</code>ing it. No more global variables shared betwe
 write <code>function (speed) { return speed &lt;= threshold; }</code>.</p>
 
 <p><strong>Destructuring</strong> pulls values out of an object or array by name or position:</p>
-<pre><code>const { x, v } = run.series;              <span class="c">// x = run.series.x; v = run.series.v</span>
-const [time, ...columns] = payload.allData; <span class="c">// time = first item; columns = all the rest</span></code></pre>
+<pre><code>const { source, model } = composeStudy(library, choice);  <span class="c">// source = result.source; model = result.model</span>
+const [time, ...columns] = payload.allData;                <span class="c">// time = first item; columns = all the rest</span></code></pre>
 
 <p><strong>Spread</strong> (<code>...</code>) copies an object's fields into a new one.
-<code>{ ...params, m: 1500 }</code> means "a copy of <code>params</code> with <code>m</code>
+<code>{ ...choice, robot: "X" }</code> means "a copy of <code>choice</code> with <code>robot</code>
 changed". React relies on this because it expects you to make new objects instead of changing old
 ones.</p>
 
@@ -480,11 +522,11 @@ holds. A checker reads the labels and reports mistakes before the code runs. The
 stripped out, leaving ordinary JavaScript. The browser never sees them.</p>
 
 <p class="file">src/App.tsx</p>
-<pre><code>type Params = { m: number; v0: number; t_react: number; a_brake: number; distance: number };</code></pre>
+<pre><code>type Choice = { robot: string; scenario: string };</code></pre>
 
-<p>This says a <code>Params</code> object has exactly these five fields, all numbers. If code tried to
-read <code>params.speed</code> (a field that doesn't exist), or store text in <code>params.m</code>,
-the checker would refuse.</p>
+<p>This says a <code>Choice</code> object has exactly these two fields, both text: the robot and the
+scenario you picked. If code tried to read <code>choice.speed</code> (a field that doesn't exist), or
+store a number in <code>choice.robot</code>, the checker would refuse.</p>
 
 <p>A richer example is the type of the page's result:</p>
 <pre><code>type Result =
@@ -542,24 +584,30 @@ split into smaller components. <code>main.tsx</code> tells React to draw it insi
 function calls, and anything in <code>{ }</code> is a JavaScript expression. This line from
 <code>App.tsx</code> mixes the two:</p>
 <pre><code>&lt;p&gt;Stops after &lt;b&gt;{result.stoppingDistance.toFixed(2)} m&lt;/b&gt; in {result.stoppingTime.toFixed(2)} s.&lt;/p&gt;</code></pre>
-<p>The form's five inputs aren't written out five times. The code loops over a list of field
-descriptions with <code>FIELDS.map(...)</code> and makes one <code>&lt;label&gt;</code> and
-<code>&lt;input&gt;</code> for each.</p>
+<p>The form's inputs aren't written out one by one. The page doesn't know in advance which
+parameters a model has, so a function called <code>fields</code> loops over the parameter list with
+<code>.map(...)</code> and makes one <code>&lt;label&gt;</code> and <code>&lt;input&gt;</code> for
+each.</p>
 
 <p><strong>State</strong> is data that, when changed, makes React redraw. You create it with
 <code>useState</code>, which gives you the current value and a function to change it:</p>
-<pre><code>const [params, setParams] = useState&lt;Params&gt;({ m: 1400, v0: 2, t_react: 0.3, a_brake: 2, distance: 1 });
+<pre><code>const [choice, setChoice] = useState&lt;Choice&gt;({ robot: ..., scenario: ... });
+const [values, setValues] = useState&lt;Record&lt;string, number&gt;&gt;({});
 const [result, setResult] = useState&lt;Result&gt;({ kind: "idle" });</code></pre>
-<p>The page's whole job is the cycle "state changes → React redraws". Typing calls
-<code>setParams</code>; a reply from the worker calls <code>setResult</code>.</p>
+<p>The page's whole job is the cycle "state changes → React redraws". Choosing a robot calls
+<code>setChoice</code>; typing calls <code>setValues</code>; a reply from the worker calls
+<code>setResult</code>.</p>
 
 <p><strong>Showing parts of the page only sometimes.</strong> <code>condition &amp;&amp; (...)</code>
 draws the part in brackets only when the condition is true:</p>
 <pre><code>{result.kind === "error" &amp;&amp; &lt;p&gt;Simulation failed: {result.message}&lt;/p&gt;}</code></pre>
 
 <p><strong>Effects</strong> (<code>useEffect</code>) are for work that isn't drawing, such as
-starting a worker. The empty list <code>[]</code> at the end means "run this once, when the component
-first appears". The function it returns runs when the component goes away.</p>
+starting a worker. The list at the end says when to run it again. An empty list <code>[]</code> means
+"run this once, when the component first appears", and the function it returns runs when the
+component goes away. <code>App</code> has a second effect, with the list <code>[choice]</code>: it
+runs again whenever you pick a different robot or scenario, and asks the worker for the new study's
+parameters.</p>
 
 <p><strong>Refs</strong> (<code>useRef</code>) hold a value that should survive redraws but doesn't
 affect what's drawn. The worker lives in one: <code>worker.current</code>.</p>
@@ -592,16 +640,26 @@ people exchanging letters:</p>
 <code>event.data</code>. The browser copies the data across, so each side has its own copy.</p>
 
 <p>The message shapes are declared once, as TypeScript types in the worker file, and imported by the
-page. That way both sides agree on what each message looks like. The page sends only one kind of
-message, a request. The worker sends three kinds, told apart by their <code>kind</code> field:</p>
-<p class="file">src/rumoca.worker.ts</p>
-<pre><code>export type SimulateRequest = { source: string; model: string; tEnd: number; dt: number; overrides: Record&lt;string, number&gt; };
-export type SimulateReply = { ok: true; raw: string } | { ok: false; error: string };
+page. That way both sides agree on what each message looks like. Each kind of message is told apart by
+its <code>kind</code> field. The page sends two kinds of request; the worker sends four kinds of
+message:</p>
+<p class="file">src/rumoca.worker.ts (abridged)</p>
+<pre><code>export type WorkerRequest =
+  | { kind: "describe"; id: number; source: string; model: string }      <span class="c">// what are the parameters?</span>
+  | { kind: "simulate"; id: number; source: string; model: string;
+      tEnd: number; dt: number; overrides: Record&lt;string, number&gt; };   <span class="c">// run it</span>
+
+export type Outcome = { ok: true; raw: string } | { ok: false; error: string };
 
 export type WorkerMessage =
-  | { kind: "ready" }                          <span class="c">// the simulator has loaded</span>
-  | { kind: "load-failed"; error: string }     <span class="c">// it couldn't load</span>
-  | { kind: "reply"; reply: SimulateReply };   <span class="c">// the answer to a request</span></code></pre>
+  | { kind: "ready" }                                         <span class="c">// the simulator has loaded</span>
+  | { kind: "load-failed"; error: string }                    <span class="c">// it couldn't load</span>
+  | { kind: "described"; id: number; outcome: Outcome }       <span class="c">// the answer to describe</span>
+  | { kind: "simulated"; id: number; outcome: Outcome };      <span class="c">// the answer to simulate</span></code></pre>
+<p>Every request carries an <code>id</code>, and its reply carries the same id. Messages are
+answered in the order they're sent, but the page may have moved on by the time a reply arrives (you
+may have picked another robot). The page remembers the id of its latest request and ignores replies
+to older ones.</p>
 <p>The page imports them with <code>import type</code>, which brings in only the types (erased before
 running), not the worker's code.</p>
 
@@ -626,10 +684,14 @@ contains:</p>
 
 <p>Using it is two steps: load the <code>.wasm</code> once, then call its functions as often as you
 like.</p>
-<pre><code>import init, { simulate_model } from "@cognipilot/rumoca";
+<pre><code>import init, { model_parameter_metadata, simulate_model } from "@cognipilot/rumoca";
 const ready = init();   <span class="c">// step 1: download and prepare the .wasm (in a browser)</span>
 ...
-simulate_model(source, "EmergencyStop", tEnd, dt, "auto", overridesJson);   <span class="c">// step 2</span></code></pre>
+model_parameter_metadata(source, "Study");                           <span class="c">// step 2: what can be changed?</span>
+simulate_model(source, "Study", tEnd, dt, "auto", overridesJson);    <span class="c">// step 2: run it</span></code></pre>
+<p>Rumoca offers many more functions (its type file lists them all, in
+<code>node_modules/@cognipilot/rumoca/rumoca_bind_wasm.d.ts</code>), but this project uses only
+these two.</p>
 
 <p>What <code>simulate_model</code> returns is a JSON string. The comment at the top of
 <code>simulation.js</code> describes its shape:</p>
@@ -702,11 +764,125 @@ Rumoca reports the values every <code>dt</code> seconds (every millisecond, as t
 <code>if</code> in the speed equation is a sudden switch, which simulators call an <em>event</em>;
 Rumoca handles it automatically.</p>
 
-<p><strong>Building bigger models from smaller ones.</strong> A Modelica model can contain other
-models as parts, connected through defined interfaces, the way a real machine is assembled from
-components. That's what will let this project put a robot model into a scenario model for a safety
-study, instead of writing every robot-and-scenario combination by hand. EmergencyStop doesn't use
-this yet: it's a single, self-contained model with no parts.</p>
+<h3 id="split">Robots and scenarios: one model inside another</h3>
+
+<p>EmergencyStop mixes two things: how the robot behaves (its mass, delay and braking) and the
+situation it's in (a person somewhere ahead). This project keeps those apart, so robot vendors and
+insurers can each write their own half. Modelica has features made for exactly this. Here's the same
+physics, split into three files plus a generated study.</p>
+
+<p><strong>1. The shared interface.</strong> A <code>partial model</code> lists what every mobile
+robot must have. "Partial" means it's incomplete: it has variables but no equations for them, so it
+can't be simulated on its own. It's a contract, not a robot.</p>
+<p class="file">src/models/RiskLab.mo (abridged)</p>
+<pre><code>package RiskLab "Shared definitions for robot risk studies"
+  package Interfaces "What robots and scenarios exchange"
+    partial model MobileRobot "A mobile robot moving along a straight path. Version 0.1 ..."
+      input Real obstacleDistance(unit = "m") "Distance along the path to the nearest obstacle ahead";
+      parameter Real v0(unit = "m/s", min = 0) "Speed at the start of the scenario";
+      parameter Real m(unit = "kg", min = 0) "Robot plus payload mass";
+      Real x(unit = "m", start = 0, fixed = true) "Distance travelled along the path";
+      Real v(unit = "m/s", start = v0, fixed = true) "Speed along the path";
+    end MobileRobot;
+  end Interfaces;
+end RiskLab;</code></pre>
+<ul>
+  <li><strong><code>package</code></strong> groups related models under one name, like a folder.
+  Models are then named with dots: <code>RiskLab.Interfaces.MobileRobot</code>. Each contributor
+  gets their own package, so names never clash.</li>
+  <li><strong><code>input</code></strong> marks a value that comes from outside: the scenario will
+  supply <code>obstacleDistance</code>.</li>
+  <li><strong><code>unit = "m"</code>, <code>min = 0</code></strong> are standard Modelica attributes.
+  Rumoca reports them, which is how the page knows to label a field "(m)" and to refuse negative
+  values.</li>
+</ul>
+
+<p><strong>2. A robot</strong>, as a vendor would write it, <code>extends</code> the interface. That
+means "everything in MobileRobot, plus what follows". It adds its own parameters and the equations
+that make it move.</p>
+<p class="file">src/models/robots/ExampleRobots.mo (abridged)</p>
+<pre><code>model SimpleAMR "Mobile robot that brakes ... once an obstacle is within sensor range"
+  extends RiskLab.Interfaces.MobileRobot(m = 1400);
+  parameter Real sensorRange(unit = "m", min = 0) = 5 "Obstacle detection range";
+  parameter Real t_react(unit = "s", min = 0) = 0.3 "Delay from detection to full braking";
+  parameter Real a_brake(unit = "m/s2", min = 0.1) = 2.0 "Braking deceleration";
+  discrete Real t_detect(unit = "s") "When the obstacle was first detected";
+initial equation
+  t_detect = if obstacleDistance &lt;= sensorRange then 0 else 1e9;
+equation
+  when obstacleDistance &lt;= sensorRange then
+    t_detect = time;
+  end when;
+  der(x) = v;
+  der(v) = if time &lt; t_detect + t_react or v &lt;= 0 then 0 else -a_brake;
+end SimpleAMR;</code></pre>
+<ul>
+  <li><strong><code>when ... then ... end when</code></strong> runs once, at the instant its condition
+  <em>becomes</em> true. Here it records when the obstacle first came within sensor range.
+  <code>discrete</code> marks a variable that changes only at such instants.</li>
+  <li><strong><code>initial equation</code></strong> handles the start. A <code>when</code> only fires
+  when its condition <em>changes</em> to true, so if the person is already within range at time 0,
+  it never fires. The first version of this model had exactly that bug: the robot never braked. The
+  initial equation covers that case.</li>
+</ul>
+
+<p><strong>3. A scenario</strong>, as an insurer would write it, holds the robot in a
+<em>replaceable</em> slot. It doesn't name a specific robot, only the interface any robot in the slot
+must follow.</p>
+<p class="file">src/models/scenarios/ExampleScenarios.mo (abridged)</p>
+<pre><code>model PersonAhead "A person stands still in the robot's path. Does the robot stop in time?"
+  replaceable model RobotModel = RiskLab.Interfaces.MobileRobot "The robot under test";
+  parameter Real personDistance(unit = "m", min = 0) = 1.0 "Distance from the robot to the person at the start";
+  parameter Real robotSpeed(unit = "m/s", min = 0) = 2.0 "Robot's speed at the start";
+  RobotModel robot(final v0 = robotSpeed);
+  Real gap(unit = "m") "Distance from the robot to the person";
+  discrete Real impactSpeed(...) "Robot's speed on reaching the person (0 if it stops short)";
+  discrete Real impactEnergy(...) "Robot's kinetic energy on reaching the person ...";
+equation
+  gap = personDistance - robot.x;
+  robot.obstacleDistance = gap;
+  when gap &lt;= 0 then
+    impactSpeed = robot.v;
+    impactEnergy = 0.5 * robot.m * robot.v ^ 2;
+  end when;
+  when robot.v &lt;= 0 then
+    terminate("the robot has stopped");
+  end when;
+end PersonAhead;</code></pre>
+<ul>
+  <li><strong><code>RobotModel robot(...)</code></strong> puts one robot inside the scenario. From then
+  on, the scenario refers to its variables with a dot: <code>robot.x</code>, <code>robot.v</code>,
+  <code>robot.m</code>.</li>
+  <li><strong><code>final v0 = robotSpeed</code></strong>: the scenario sets the robot's starting
+  speed, and <code>final</code> stops anyone changing it from outside. That's why
+  <code>robot.v0</code> doesn't appear in the page's form, and Rumoca refuses an override for it.</li>
+  <li><strong>The outcomes</strong>, <code>impactSpeed</code> and <code>impactEnergy</code>, are
+  measured by the scenario, not the robot, just as a crash-test body measures the result rather than
+  the car maker.</li>
+  <li><strong><code>terminate(...)</code></strong> ends the run. The scenario decides when its test is
+  over, so the page doesn't need to know how long any particular robot takes to stop.</li>
+</ul>
+
+<p><strong>4. A study</strong> isn't a file. <code>composeStudy</code> in <code>src/study.js</code>
+generates it when needed: it <code>extends</code> the scenario and fills the replaceable slot with a
+specific robot using <code>redeclare</code>.</p>
+<pre><code>model Study "ExampleRobots.SimpleAMR in ExampleScenarios.PersonAhead"
+  extends ExampleScenarios.PersonAhead(redeclare model RobotModel = ExampleRobots.SimpleAMR);
+end Study;</code></pre>
+
+<div class="key">
+<p><span class="label">Why this matters.</span> Neither the robot nor the scenario mentions the other
+by name. Each depends only on the shared interface. So any robot that follows the interface can be
+placed in any scenario that uses it: an insurer's whole test suite can be run against every robot
+submitted to it. The test <code>tests/study.test.mjs</code> does exactly that with the catalog,
+running every robot in every scenario.</p>
+</div>
+
+<p>With the default values, the study gives exactly the same answers as EmergencyStop (1.60 m, 1.30 s,
+1.55 m/s, 1680 J), because the person is within sensor range from the start. The split adds something
+EmergencyStop couldn't express: if the person is beyond sensor range, the robot carries on at full
+speed until they come into range. Which parts belong in the interface, and who owns what, are open
+questions, recorded in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>.</p>
 
 <!-- ------------------------------------------------------------ -->
 <h3 id="node">5.8 Node.js and npm</h3>
@@ -769,9 +945,18 @@ and it works in two modes:</p>
 
 <p>This project uses four Vite features you'll spot in the code:</p>
 
-<p><strong>1. Importing a file as text.</strong> The <code>?raw</code> suffix means "give me this
-file's contents as a string". That's how the Modelica model reaches the page:</p>
-<pre><code>import source from "./models/EmergencyStop.mo?raw";</code></pre>
+<p><strong>1. Importing files as text.</strong> The <code>?raw</code> suffix means "give me this
+file's contents as a string". <code>import.meta.glob</code> does that for every file matching a
+pattern, which is how all the model files reach the page. Add a robot file to
+<code>src/models/robots/</code> and it's included automatically:</p>
+<p class="file">src/App.tsx</p>
+<pre><code>const LIBRARY: string[] = Object.values(
+  import.meta.glob&lt;string&gt;(["./models/RiskLab.mo", "./models/robots/**/*.mo", "./models/scenarios/**/*.mo"], {
+    query: "?raw", import: "default", eager: true,
+  }),
+);</code></pre>
+<p><code>**</code> means "in this folder or any folder inside it". <code>eager: true</code> includes
+the files in the page itself, rather than loading them later.</p>
 
 <p><strong>2. Recognizing a worker.</strong> When Vite sees this exact pattern, it knows
 <code>rumoca.worker.ts</code> is a separate program to translate and bundle on its own:</p>
@@ -807,10 +992,10 @@ build: {
 
 <table>
   <tr><th></th><th>Node test</th><th>Browser test</th></tr>
-  <tr><td>File</td><td><code>tests/smoke.test.mjs</code></td><td><code>tests/browser/page.spec.ts</code></td></tr>
+  <tr><td>Files</td><td><code>tests/smoke.test.mjs</code> (EmergencyStop),<br><code>tests/study.test.mjs</code> (studies)</td><td><code>tests/browser/page.spec.ts</code></td></tr>
   <tr><td>Run with</td><td><code>npm test</code></td><td><code>npm run test:browser</code></td></tr>
   <tr><td>Question</td><td>Does the model, simulated by Rumoca, give the right physics?</td><td>Does the page, in a real browser, show the right answer?</td></tr>
-  <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, the <code>.mo</code> file</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
+  <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, <code>study.js</code>, the <code>.mo</code> files</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
   <tr><td>Speed (today)</td><td>About 1 second</td><td>About 20 seconds</td></tr>
 </table>
 
@@ -848,7 +1033,7 @@ without guessing how long it takes.</p>
 Firefox you browse with.</p>
 
 <!-- ============================================================ -->
-<h2 id="dev-vs-build">6. Development, building and publishing</h2>
+<h2 id="dev-vs-build">6. Development mode and the production build</h2>
 
 <table>
   <tr><th></th><th><code>npm run dev</code></th><th><code>npm run build</code> (then <code>npm run preview</code>)</th></tr>
@@ -870,33 +1055,295 @@ dist/assets/main-C6-VzTUO.js                      223.59 kB   <span class="c">//
 file's contents. When a file changes its name changes, so browsers never use an out-of-date cached
 copy.</p>
 
-<h3 id="publishing">Publishing: GitHub Actions and GitHub Pages</h3>
+<!-- ============================================================ -->
+<h2 id="publishing">7. From your computer to the world: git, GitHub, Actions and Pages</h2>
 
-<p><strong>GitHub Pages</strong> is GitHub's free hosting for static websites: sites made only of
-files, with no program running on a server. This site qualifies, because everything, including the
-simulator, runs in the visitor's browser. It's published at
-<a href="https://dougdew64.github.io/robot-risk-lab/">dougdew64.github.io/robot-risk-lab</a>.</p>
+<p>Everything so far happens on your own computer. This section explains how the project gets from
+there to a curious person anywhere: they open the repository on GitHub, click <strong>Try the live
+demo</strong> in the README, and the simulator runs in their browser.</p>
 
-<p><strong>GitHub Actions</strong> runs jobs on GitHub's own computers when something happens in the
-repository. The instructions live in <code>.github/workflows/pages.yml</code>, written in YAML, a
-plain-text settings format. On every push to <code>main</code>, a fresh Linux machine:</p>
+<h3 id="journey">7.1 The journey, in one picture</h3>
+
+<figure>
+<svg viewBox="0 0 760 280" role="img" aria-labelledby="journey-title">
+  <title id="journey-title">Code goes from your computer to the GitHub repository by git push, which triggers GitHub Actions to test and build, which publishes to GitHub Pages. A visitor reads the README in the repository, then loads the demo from GitHub Pages.</title>
+  <defs>
+    <marker id="jah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead"/></marker>
+    <marker id="jahb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrowhead-blue"/></marker>
+  </defs>
+
+  <rect class="box" x="10" y="40" width="140" height="90" rx="8"/>
+  <text x="22" y="66" font-size="14" font-weight="650">Your computer</text>
+  <text x="22" y="88" font-size="12" class="muted">edit and test,</text>
+  <text x="22" y="105" font-size="12" class="muted">then git commit</text>
+
+  <rect class="blue" x="210" y="40" width="150" height="90" rx="8"/>
+  <text x="222" y="66" font-size="14" font-weight="650">GitHub repository</text>
+  <text x="222" y="88" font-size="12" class="muted">the code, its history,</text>
+  <text x="222" y="105" font-size="12" class="muted">and the README</text>
+
+  <rect class="box" x="420" y="40" width="140" height="90" rx="8"/>
+  <text x="432" y="66" font-size="14" font-weight="650">GitHub Actions</text>
+  <text x="432" y="88" font-size="12" class="muted">runs the tests,</text>
+  <text x="432" y="105" font-size="12" class="muted">then builds the site</text>
+
+  <rect class="green" x="620" y="40" width="130" height="90" rx="8"/>
+  <text x="632" y="66" font-size="14" font-weight="650">GitHub Pages</text>
+  <text x="632" y="88" font-size="12" class="muted">serves the built</text>
+  <text x="632" y="105" font-size="12" class="muted">site to anyone</text>
+
+  <line class="wire" x1="150" y1="85" x2="208" y2="85" marker-end="url(#jah)"/>
+  <text x="179" y="77" font-size="12" text-anchor="middle">git push</text>
+  <line class="wire" x1="360" y1="85" x2="418" y2="85" marker-end="url(#jah)"/>
+  <text x="389" y="77" font-size="12" text-anchor="middle">starts</text>
+  <line class="wire" x1="560" y1="85" x2="618" y2="85" marker-end="url(#jah)"/>
+  <text x="589" y="77" font-size="12" text-anchor="middle">uploads</text>
+
+  <rect class="warm" x="300" y="200" width="300" height="60" rx="8"/>
+  <text x="450" y="225" font-size="14" font-weight="650" text-anchor="middle">A visitor's browser</text>
+  <text x="450" y="245" font-size="12" class="muted" text-anchor="middle">runs the demo and the Rumoca simulator</text>
+
+  <line class="wire-blue" x1="285" y1="130" x2="330" y2="198" marker-start="url(#jahb)"/>
+  <text x="200" y="172" font-size="12">1. reads the README</text>
+  <line class="wire-blue" x1="685" y1="130" x2="580" y2="198" marker-end="url(#jahb)"/>
+  <text x="640" y="172" font-size="12">2. loads the demo</text>
+</svg>
+<figcaption>Top row: how a change you make reaches the web. Bottom: what a visitor does. They read the
+README on the repository's page, click the demo link, and their browser downloads the site from
+GitHub Pages. From then on everything runs on their computer.</figcaption>
+</figure>
+
+<h3 id="git">7.2 Git and GitHub</h3>
+
+<p><strong>Git</strong> is a version-control program that runs on your computer. It records the
+project's history as a series of snapshots called <strong>commits</strong>. Each commit has a short
+ID (like <code>2d279cd</code>), a message saying what changed and why, and a link to the commit
+before it. <code>git log --oneline</code> lists them, newest first.</p>
+
+<p>A <strong>repository</strong> ("repo") is a project folder together with its whole history. The
+history lives in a hidden <code>.git</code> folder. A <strong>branch</strong> is a named line of
+commits; this project works on one branch, <code>main</code>.</p>
+
+<p><strong>GitHub</strong> is a website that hosts copies of git repositories. Your copy on GitHub is
+called a <strong>remote</strong>, and by convention it's named <code>origin</code>. Two commands move
+work between your computer and GitHub:</p>
+<ul>
+  <li><code>git commit</code> records a snapshot <em>on your computer only</em>.</li>
+  <li><code>git push</code> sends your new commits to GitHub. Until you push, nobody else can see them.
+  That's why the README's demo link didn't show up on GitHub until after the push.</li>
+</ul>
+
+<p><strong>What isn't saved in git.</strong> <code>.gitignore</code> lists files git should
+ignore. Here that's <code>node_modules/</code> (anyone can recreate it with <code>npm install</code>)
+and <code>dist/</code> (anyone can recreate it with <code>npm run build</code>). Keeping
+<code>dist/</code> out matters: every build contains the 38 MB simulator, and committing it would add
+another 38 MB to the history each time. Git never forgets old versions, so the repository would keep
+growing.</p>
+
+<p><strong>The README.</strong> GitHub displays <code>README.md</code> below the file list on the
+repository's front page, so it's the first thing a visitor reads. It's written in
+<strong>Markdown</strong>, a plain-text format where <code>**bold**</code> means <strong>bold</strong>
+and <code>[text](url)</code> makes a link. GitHub strips out any JavaScript in a README, for safety,
+so <em>a README can't run a live demo</em>. It can only link to one. That's why the demo lives on
+GitHub Pages and the README's first lines link to it.</p>
+
+<h3 id="pages">7.3 GitHub Pages</h3>
+
+<p><strong>GitHub Pages</strong> is GitHub's free hosting for <strong>static sites</strong>: websites
+made only of files, with no program of yours running on the server. The server simply hands each
+file to whoever asks for it. This project's site qualifies, even though it runs a physics simulator,
+because the simulator runs in the visitor's browser, not on the server.</p>
+
+<p>A project's site appears at <code>https://&lt;user&gt;.github.io/&lt;repository&gt;/</code>, so this
+one is at
+<a href="https://dougdew64.github.io/robot-risk-lab/">dougdew64.github.io/robot-risk-lab</a>:</p>
+<table>
+  <tr><th>Address</th><th>File from <code>dist/</code></th><th>What it is</th></tr>
+  <tr><td><code>…/robot-risk-lab/</code></td><td><code>index.html</code></td><td>The live demo</td></tr>
+  <tr><td><code>…/robot-risk-lab/docs/architecture.html</code></td><td><code>docs/architecture.html</code></td><td>This guide</td></tr>
+  <tr><td><code>…/robot-risk-lab/assets/…</code></td><td><code>assets/…</code></td><td>The JavaScript, the worker and the simulator</td></tr>
+</table>
+
+<p><strong>Where Pages gets the files.</strong> Pages can publish in two ways. This project has used
+both:</p>
+<ul>
+  <li><strong>From a folder in the repository.</strong> Pages publishes the files exactly as they are
+  in git. The project started this way, publishing the <code>docs/</code> folder. That works for
+  a hand-written HTML page like this guide, but not for the demo, which has to be <em>built</em>
+  first. And we don't want built files in git (<a href="#git">section 7.2</a>).</li>
+  <li><strong>From GitHub Actions</strong> (the current setting). A workflow builds the site and hands
+  the result to Pages. Nothing built is ever stored in git.</li>
+</ul>
+
+<p><strong>What we checked on the live site.</strong> After the first deployment, an automated check
+loaded the live demo in Firefox and Chromium, ran a simulation, and got the same numbers as the tests.
+It also looked at how Pages sends the simulator file:</p>
+<ul>
+  <li>Its <strong>content type</strong> is <code>application/wasm</code>. That's a label telling the
+  browser what kind of file it is, and browsers load WebAssembly fastest when it's labelled
+  correctly.</li>
+  <li>It's <strong>gzip-compressed</strong> on the way. gzip is a standard compression method that
+  browsers undo automatically, so a visitor downloads about 12 MB rather than 38 MB.</li>
+</ul>
+
+<p><strong>Limits worth knowing.</strong> GitHub Pages has a soft limit of about 100 GB of traffic a
+month, roughly several thousand first-time visitors at 12 MB each. Browsers keep files they've
+downloaded, so returning visitors download far less. Pages also doesn't let a site set its own
+special server instructions (HTTP headers). This version of Rumoca doesn't need any, but some
+advanced browser features, such as WebAssembly using several threads at once, do.</p>
+
+<h3 id="base">7.4 Why the base path matters</h3>
+
+<p>The demo page loads its JavaScript with a line like
+<code>&lt;script src="…/assets/main-C6-VzTUO.js"&gt;</code>. What goes in place of <code>…</code>
+decides whether that works on GitHub Pages.</p>
+
+<table>
+  <tr><th>Path written in the page</th><th>On your computer</th><th>On GitHub Pages</th></tr>
+  <tr><td><code>/assets/main.js</code><br>(absolute: "from the top of the server")</td>
+      <td><code>localhost:5173/assets/main.js</code><br>✓ found</td>
+      <td><code>dougdew64.github.io/assets/main.js</code><br>✗ not found: <code>/robot-risk-lab/</code> is missing</td></tr>
+  <tr><td><code>./assets/main.js</code><br>(relative: "next to this page")</td>
+      <td><code>localhost:5173/assets/main.js</code><br>✓ found</td>
+      <td><code>dougdew64.github.io/robot-risk-lab/assets/main.js</code><br>✓ found</td></tr>
+</table>
+
+<p>That's what <code>base: "./"</code> in <code>vite.config.ts</code> does (<a href="#vite">section
+5.9</a>). Vite writes every path between the site's files in the relative form, so the same build
+works on your computer, in the browser tests, and on GitHub Pages. The links between the demo and this
+guide are relative for the same reason: the demo links to <code>./docs/architecture.html</code> and
+this guide links back to <code>../index.html</code> (<code>..</code> means "the folder above").</p>
+
+<h3 id="actions">7.5 GitHub Actions and the workflow file</h3>
+
+<p><strong>GitHub Actions</strong> runs jobs on GitHub's computers when something happens in a
+repository, such as a push. This is often called <strong>CI</strong> (continuous integration):
+every change is automatically tested in a clean environment, not just on the computer where it was
+written.</p>
+
+<p>The instructions are a <strong>workflow</strong> file in <code>.github/workflows/</code>, written
+in <strong>YAML</strong>. YAML is a plain-text settings format where indentation shows what belongs to
+what, <code>name: value</code> sets a value, and a line starting with <code>-</code> is an item in a
+list. Here's this project's workflow (without its opening comment), with an explanation added to each
+part:</p>
+
+<p class="file">.github/workflows/pages.yml (explanations added after the # signs)</p>
+<pre><code>name: Deploy site to GitHub Pages     <span class="c"># the name shown in the Actions tab</span>
+
+on:                                   <span class="c"># WHEN to run:</span>
+  push:
+    branches: [main]                  <span class="c">#   on every push to main</span>
+  workflow_dispatch:                  <span class="c">#   or when you press "Run workflow" on GitHub</span>
+
+permissions:                          <span class="c"># what the workflow is allowed to do:</span>
+  contents: read                      <span class="c">#   read the code (not change it)</span>
+  pages: write                        <span class="c">#   publish to GitHub Pages</span>
+  id-token: write                     <span class="c">#   prove to Pages that it's this repository's workflow</span>
+
+concurrency:                          <span class="c"># only one deployment at a time</span>
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:                              <span class="c"># JOB 1: test and build</span>
+    runs-on: ubuntu-latest            <span class="c">#   on a fresh Linux machine, new for every run</span>
+    steps:
+      - uses: actions/checkout@v7     <span class="c">#   "uses" runs a ready-made action: get the code</span>
+      - uses: actions/setup-node@v7   <span class="c">#   install Node.js 22</span>
+        with:
+          node-version: 22
+          cache: npm                  <span class="c">#   reuse downloaded packages between runs</span>
+      - run: npm ci                   <span class="c">#   "run" runs a shell command: install exact versions</span>
+      - name: Test the model in Node
+        run: npm test
+      - name: Install browsers for Playwright
+        run: npx playwright install --with-deps firefox chromium
+      - name: Test the page in Firefox and Chromium
+        run: npm run test:browser
+      - name: Build the site
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v5   <span class="c">#   package dist/ for Pages</span>
+        with:
+          path: dist
+
+  deploy:                             <span class="c"># JOB 2: publish</span>
+    needs: build                      <span class="c">#   only after job 1 has fully succeeded</span>
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}   <span class="c">#   shown as a link in the Actions tab</span>
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5  <span class="c">#   make the packaged site live</span></code></pre>
+
+<p>A few details:</p>
+<ul>
+  <li><strong><code>npm ci</code> versus <code>npm install</code>.</strong> <code>npm ci</code> installs
+  exactly the versions in <code>package-lock.json</code> and refuses to change that file. On a build
+  machine you want exactly what you tested, nothing newer.</li>
+  <li><strong><code>--with-deps</code></strong> also installs the Linux system libraries the browsers
+  need. Your computer already has them; a fresh build machine doesn't.</li>
+  <li><strong><code>@v7</code>, <code>@v5</code></strong> pin each ready-made action to a major
+  version, so an incompatible future release can't break the workflow without warning.</li>
+</ul>
+
+<div class="key">
+<p><span class="label">The safety net.</span> The steps run in order, and the first failure stops the
+run. Because <code>deploy</code> <code>needs: build</code>, a failing test means nothing is published
+and the previous version of the site stays up. A broken change can reach the repository, but it can't
+reach visitors.</p>
+</div>
+
+<p><strong>Watching a run.</strong> On GitHub, open the repository's <strong>Actions</strong> tab. Each
+push shows as a run with a yellow dot while it works, then a green check or a red cross. Click a run,
+then a job, then a step to see its output, exactly as it would print in your terminal. The first run
+took about a minute to test and build, plus a few seconds to publish. GitHub emails you when a run
+fails.</p>
+
+<h3 id="setup">7.6 The one-time setup</h3>
+
+<p>These were done once, with <code>gh</code>, GitHub's command-line tool. You won't need them again,
+but they show how the pieces were connected:</p>
+<pre><code><span class="c"># Create a public repository on GitHub from this folder, name it "origin", and push main to it.</span>
+gh repo create dougdew64/robot-risk-lab --public --source . --remote origin --push
+
+<span class="c"># Turn on GitHub Pages. (At first it published the docs/ folder from main.)</span>
+gh api -X POST repos/dougdew64/robot-risk-lab/pages -f "source[branch]=main" -f "source[path]=/docs"
+
+<span class="c"># Switch Pages to publish whatever the workflow builds.</span>
+gh api -X PUT repos/dougdew64/robot-risk-lab/pages -f build_type=workflow</code></pre>
+<p>The same Pages settings appear on GitHub under the repository's <strong>Settings → Pages</strong>.
+The "Source" there now reads "GitHub Actions".</p>
+
+<h3 id="loop">7.7 Your day-to-day loop</h3>
+
 <ol>
-  <li>checks out the code and installs Node.js 22;</li>
-  <li>runs <code>npm ci</code> (like <code>npm install</code>, but it installs exactly what
-  <code>package-lock.json</code> lists and never changes it);</li>
-  <li>runs <code>npm test</code>, installs Playwright's browsers, and runs
-  <code>npm run test:browser</code>;</li>
-  <li>runs <code>npm run build</code>; and</li>
-  <li>uploads <code>dist/</code> to GitHub Pages.</li>
+  <li><strong>Edit</strong> with <code>npm run dev</code> running, and watch the page update as you
+  save.</li>
+  <li><strong>Test</strong> on your computer: <code>npm test</code>, then
+  <code>npm run test:browser</code>.</li>
+  <li><strong>Commit</strong>: <code>git add</code> the changed files, then <code>git commit</code> with
+  a message saying what changed and why.</li>
+  <li><strong>Push</strong>: <code>git push</code>.</li>
+  <li><strong>Watch</strong> the run in the Actions tab. When it's green, reload the live site; the
+  change is there. (Your browser may show the old version for a few minutes. If so, reload
+  again.)</li>
 </ol>
-<p>If any step fails, the later steps don't run, so a broken site is never published; the previous
-version stays up. You can watch runs in the repository's <strong>Actions</strong> tab on GitHub.</p>
+<p>Step 2 is the same as the workflow's tests, so if they pass on your computer they will very
+probably pass on GitHub too. Running them first means you find problems in seconds, rather than
+after a push.</p>
 
 <!-- ============================================================ -->
-<h2 id="glossary">7. Glossary</h2>
+<h2 id="glossary">8. Glossary</h2>
 
 <dl>
+  <dt>Base path</dt><dd>The address a site's files are found under. Vite writes paths relative to
+  each page (<code>base: "./"</code>), so the site works at any address.</dd>
+  <dt>Branch (git)</dt><dd>A named line of commits. This project uses <code>main</code>.</dd>
   <dt>Bundle</dt><dd>A file made by combining many source files into one, for faster loading.</dd>
+  <dt>CI (continuous integration)</dt><dd>Automatically testing every change on a clean machine.
+  Here, GitHub Actions does it on every push.</dd>
+  <dt>Commit (git)</dt><dd>A saved snapshot of the project, with a message and an ID.</dd>
   <dt>Component (React)</dt><dd>A function that returns a description of part of the page.
   <code>App</code> is one.</dd>
   <dt>Dependency</dt><dd>A package your project uses, listed in <code>package.json</code>.</dd>
@@ -910,51 +1357,90 @@ version stays up. You can watch runs in the repository's <strong>Actions</strong
   guide.</dd>
   <dt>Glue code</dt><dd>JavaScript, generated alongside a <code>.wasm</code> file, that loads it and
   makes its functions callable from JavaScript.</dd>
+  <dt>gzip</dt><dd>A standard compression method. GitHub Pages compresses the simulator from 38 MB
+  to about 12 MB on the way to the browser.</dd>
+  <dt>Interface (Modelica)</dt><dd>A <code>partial model</code> saying what a model must provide,
+  such as <code>RiskLab.Interfaces.MobileRobot</code>. Robots extend it; scenarios hold anything that
+  follows it.</dd>
   <dt>JSON</dt><dd>A text format for data: <code>{"m": 1400}</code>.</dd>
   <dt>JSX</dt><dd>HTML-like syntax inside JavaScript, used by React.</dd>
   <dt>Main thread</dt><dd>The single thread that draws a page and runs its JavaScript.</dd>
+  <dt>Markdown</dt><dd>A plain-text format for documents, used by <code>README.md</code>.
+  <code>**bold**</code>, <code>[link](url)</code>.</dd>
   <dt>Module</dt><dd>A JavaScript file with its own scope that shares values via
   <code>export</code>/<code>import</code>.</dd>
   <dt>Oracle (testing)</dt><dd>An independent source of the right answer, which a test compares
   against. Here, the exact formulas.</dd>
   <dt>Override</dt><dd>A value that replaces a Modelica parameter's default for one run.</dd>
+  <dt>Package (Modelica)</dt><dd>A named group of models, like a folder:
+  <code>ExampleRobots</code>, <code>RiskLab</code>.</dd>
   <dt>Parameter (Modelica)</dt><dd>A value fixed for the whole run, such as mass.</dd>
+  <dt>Partial model</dt><dd>An incomplete Modelica model that can't be simulated on its own; used as
+  an interface.</dd>
+  <dt>Push (git)</dt><dd>Sending your new commits to the copy of the repository on GitHub.</dd>
   <dt>Promise</dt><dd>An object standing for a value that will arrive later. <code>await</code>
   waits for it.</dd>
+  <dt>Redeclare, replaceable</dt><dd>A <code>replaceable</code> part of a model can be swapped for
+  another with <code>redeclare</code>. Scenarios hold the robot in a replaceable slot; a study
+  redeclares it.</dd>
+  <dt>Remote (git)</dt><dd>Another copy of the repository, such as the one on GitHub, named
+  <code>origin</code>.</dd>
+  <dt>Repository (repo)</dt><dd>A project folder together with its whole git history.</dd>
+  <dt>Scenario model</dt><dd>A situation a robot is tested in, written by an insurer as part of a
+  test suite. It measures the outcomes.</dd>
   <dt>Static site</dt><dd>A website made only of files, with no program running on the server.</dd>
   <dt>State (React)</dt><dd>Data that, when changed with its setter, makes React redraw.</dd>
+  <dt>Study</dt><dd>One robot model placed into one scenario model, generated by
+  <code>composeStudy</code>.</dd>
   <dt>Type checker</dt><dd>A tool (<code>tsc</code>) that reads TypeScript's types and reports
   mismatches without running the code.</dd>
   <dt>WebAssembly (wasm)</dt><dd>A fast, compact program format that browsers run, usually compiled
   from languages like Rust or C++.</dd>
   <dt>Web Worker</dt><dd>A background thread for a page, which talks to the page only through
   messages.</dd>
+  <dt>Workflow (GitHub Actions)</dt><dd>A YAML file in <code>.github/workflows/</code> saying what
+  GitHub should run, and when.</dd>
+  <dt>YAML</dt><dd>A plain-text settings format where indentation shows structure.</dd>
 </dl>
 
 <!-- ============================================================ -->
-<h2 id="try">8. Things to try</h2>
+<h2 id="try">9. Things to try</h2>
 
 <p>Small experiments, each touching one technology. Run <code>npm run dev</code> first and keep the
 page open. Undo each change afterwards with <code>git checkout .</code>, or keep the ones you
 like.</p>
 
 <ol>
-  <li><strong>React.</strong> In <code>App.tsx</code>, change the default <code>distance</code> in
-  <code>useState</code> from <code>1</code> to <code>0.5</code> and save. The page updates without a
-  reload. Simulate and see the impact speed rise.</li>
-  <li><strong>TypeScript.</strong> In <code>App.tsx</code>, change <code>params.v0</code> to
-  <code>params.speed</code> in <code>simulate()</code>. Notice the red underline in VS Code, then run
+  <li><strong>React and the models.</strong> In <code>App.tsx</code>, change the heading "Live demo:
+  will the robot stop in time?" and save: the page updates without a reload. Then, in
+  <code>ExampleScenarios.mo</code>, change the default <code>personDistance</code> from
+  <code>1.0</code> to <code>0.5</code> and save. The form shows the new default, because it reads its
+  fields from the models. Simulate and see the impact speed rise.</li>
+  <li><strong>TypeScript.</strong> In <code>App.tsx</code>, change <code>choice.scenario</code> to
+  <code>choice.situation</code> in the Scenario <code>&lt;select&gt;</code>. Notice the red underline in VS Code, then run
   <code>npm run build</code> and read the error. Change it back.</li>
   <li><strong>Modelica.</strong> In <code>EmergencyStop.mo</code>, add a variable for braking force,
   <code>Real F "Braking force (N)";</code>, and an equation, <code>F = m * (-der(v));</code>. Run
   <code>npm test</code> to confirm nothing broke. Then ask me how to show <code>F</code> on the
   page.</li>
+  <li><strong>Robots and scenarios.</strong> Add a second robot: in
+  <code>ExampleRobots.mo</code>, copy <code>SimpleAMR</code> as <code>CautiousAMR</code> with a
+  shorter <code>t_react</code>, and add it to <code>CATALOG.robots</code> in <code>study.js</code>.
+  Run <code>npm test</code> (the "every robot in every scenario" test now includes it), then choose it
+  in the page's Robot list.</li>
   <li><strong>Workers.</strong> Open your browser's developer tools (F12), go to the Network tab, and
   reload. Find the 38 MB <code>.wasm</code> request, and notice it starts only after the worker
   starts.</li>
   <li><strong>Testing.</strong> In <code>tests/browser/page.spec.ts</code>, change an expected number
   (say <code>1.60</code> to <code>1.61</code>) and run <code>npm run test:browser</code>. Read how
   Playwright reports a failure. Change it back.</li>
+  <li><strong>GitHub Pages.</strong> Open the <a href="https://dougdew64.github.io/robot-risk-lab/">live
+  demo</a> with the developer tools' Network tab open. Click the <code>.wasm</code> request and find
+  <code>content-type</code> and <code>content-encoding</code> in its response headers. Compare the
+  "transferred" size with the file's real size.</li>
+  <li><strong>Publishing.</strong> Change a word in the demo's introduction in <code>App.tsx</code>,
+  run the tests, then commit and push. Watch the run in the Actions tab, then reload the live demo to
+  see your change.</li>
 </ol>
 
 </main>

@@ -1,22 +1,32 @@
-// The live demo: set a mobile robot's emergency-stop parameters, simulate the
-// stop with Rumoca, and see whether it reaches a person standing ahead of it.
+// The live demo: choose a robot and a scenario, adjust their parameters, and
+// simulate the study with Rumoca. The form is built from the parameters the
+// chosen models declare, so it works for any robot and scenario in the catalog.
 
 import { useEffect, useRef, useState } from "react";
-import source from "./models/EmergencyStop.mo?raw";
-import { impactAt, parseSimulation, stoppingFacts } from "./simulation.js";
-import type { SimulateRequest, WorkerMessage } from "./rumoca.worker";
+import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";
+import { CATALOG, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
+import type { WorkerMessage, WorkerRequest } from "./rumoca.worker";
 
 const REPO_URL = "https://github.com/dougdew64/robot-risk-lab";
 
-type Params = { m: number; v0: number; t_react: number; a_brake: number; distance: number };
+// Every library file: the shared interfaces, the robots and the scenarios.
+// Vite gathers them at build time; `?raw` imports each file's text.
+const LIBRARY: string[] = Object.values(
+  import.meta.glob<string>(["./models/RiskLab.mo", "./models/robots/**/*.mo", "./models/scenarios/**/*.mo"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }),
+);
 
-const FIELDS: { key: keyof Params; label: string; unit: string; step: number }[] = [
-  { key: "m", label: "Robot plus payload mass", unit: "kg", step: 50 },
-  { key: "v0", label: "Speed at detection", unit: "m/s", step: 0.1 },
-  { key: "t_react", label: "Detection-to-braking delay", unit: "s", step: 0.05 },
-  { key: "a_brake", label: "Braking deceleration", unit: "m/s²", step: 0.1 },
-  { key: "distance", label: "Person's distance at detection", unit: "m", step: 0.1 },
-];
+// The page asks for at most this many seconds of simulated time. Scenarios
+// normally end the run sooner, once their outcome is known.
+const MAX_DURATION = 60;
+
+type Choice = { robot: string; scenario: string };
+
+// A request without its id: Omit applied to each kind of request separately.
+type Unnumbered<T> = T extends unknown ? Omit<T, "id"> : never;
 
 type Simulator = { status: "loading" } | { status: "ready" } | { status: "failed"; error: string };
 
@@ -31,13 +41,28 @@ type Result =
       impact: { speed: number; energy: number } | null;
     };
 
+/** "m/s2" → "m/s²", for display. */
+function prettyUnit(unit: string | null): string {
+  return unit ? unit.replace(/([a-z])2\b/g, "$1²").replace(/([a-z])3\b/g, "$1³") : "";
+}
+
+function label(p: ParameterInfo): string {
+  const text = p.description ?? p.name;
+  return p.unit ? `${text} (${prettyUnit(p.unit)})` : text;
+}
+
 export default function App() {
-  const [params, setParams] = useState<Params>({ m: 1400, v0: 2, t_react: 0.3, a_brake: 2, distance: 1 });
+  const [choice, setChoice] = useState<Choice>({
+    robot: CATALOG.robots[0].model,
+    scenario: CATALOG.scenarios[0].model,
+  });
   const [simulator, setSimulator] = useState<Simulator>({ status: "loading" });
+  const [parameters, setParameters] = useState<ParameterInfo[] | null>(null);
+  const [values, setValues] = useState<Record<string, number>>({});
   const [result, setResult] = useState<Result>({ kind: "idle" });
   const worker = useRef<Worker | null>(null);
-  // The inputs of the run in progress, kept to interpret its reply.
-  const pending = useRef<Params | null>(null);
+  // The id of the latest request; replies to older requests are ignored.
+  const latest = useRef(0);
 
   useEffect(() => {
     const w = new Worker(new URL("./rumoca.worker.ts", import.meta.url), { type: "module" });
@@ -48,17 +73,29 @@ export default function App() {
         setSimulator({ status: "ready" });
       } else if (message.kind === "load-failed") {
         setSimulator({ status: "failed", error: message.error });
+      } else if (message.id !== latest.current) {
+        return; // a reply to a request that has since been replaced
+      } else if (message.kind === "described") {
+        if (!message.outcome.ok) {
+          setResult({ kind: "error", message: message.outcome.error });
+          return;
+        }
+        const params = parseParameters(message.outcome.raw);
+        setParameters(params);
+        setValues(Object.fromEntries(params.map((p) => [p.name, p.defaultValue])));
       } else {
-        const run = pending.current;
-        const reply = message.reply;
-        if (!run) return;
-        if (!reply.ok) {
-          setResult({ kind: "error", message: reply.error });
+        if (!message.outcome.ok) {
+          setResult({ kind: "error", message: message.outcome.error });
           return;
         }
         try {
-          const parsed = parseSimulation(reply.raw);
-          setResult({ kind: "done", ...stoppingFacts(parsed), impact: impactAt(parsed, run.distance, run.m) });
+          const run = parseSimulation(message.outcome.raw);
+          const impactSpeed = "impactSpeed" in run.series ? finalValue(run, "impactSpeed") : 0;
+          setResult({
+            kind: "done",
+            ...stoppingFacts(run, "robot."),
+            impact: impactSpeed > 0 ? { speed: impactSpeed, energy: finalValue(run, "impactEnergy") } : null,
+          });
         } catch (error) {
           setResult({ kind: "error", message: String(error) });
         }
@@ -67,46 +104,80 @@ export default function App() {
     return () => w.terminate();
   }, []);
 
+  function post(request: Unnumbered<WorkerRequest>) {
+    latest.current += 1;
+    worker.current?.postMessage({ ...request, id: latest.current } as WorkerRequest);
+  }
+
+  // Whenever the robot or scenario changes, ask which parameters the study has.
+  useEffect(() => {
+    setParameters(null);
+    setResult({ kind: "idle" });
+    post({ kind: "describe", ...composeStudy(LIBRARY, choice) });
+  }, [choice]);
+
   function simulate() {
-    const w = worker.current;
-    if (!w) return;
-    if (!(params.a_brake > 0)) {
-      setResult({ kind: "error", message: "Braking deceleration must be greater than zero, or the robot never stops." });
-      return;
+    if (!parameters) return;
+    for (const p of parameters) {
+      const value = values[p.name];
+      const text = p.description ?? p.name;
+      if (!Number.isFinite(value)) {
+        setResult({ kind: "error", message: `${text} needs a number.` });
+        return;
+      }
+      if (p.min != null && value < p.min) {
+        setResult({ kind: "error", message: `${text} must be at least ${p.min} ${prettyUnit(p.unit)}.` });
+        return;
+      }
+      if (p.max != null && value > p.max) {
+        setResult({ kind: "error", message: `${text} must be at most ${p.max} ${prettyUnit(p.unit)}.` });
+        return;
+      }
     }
-    // Run long enough for the robot to stop: the delay, the braking time, plus margin.
-    const tEnd = params.t_react + params.v0 / params.a_brake + 1;
-    const request: SimulateRequest = {
-      source,
-      model: "EmergencyStop",
-      tEnd,
-      dt: 0.001,
-      overrides: { m: params.m, v0: params.v0, t_react: params.t_react, a_brake: params.a_brake },
-    };
-    pending.current = params;
     setResult({ kind: "running" });
-    w.postMessage(request);
+    post({ kind: "simulate", ...composeStudy(LIBRARY, choice), tEnd: MAX_DURATION, dt: 0.001, overrides: values });
   }
 
   const muted = { color: "#666", fontSize: "0.9em" };
+  const row = { display: "flex", justifyContent: "space-between", gap: "1rem", margin: "0.4rem 0" };
+
+  function fields(group: ParameterInfo[]) {
+    return group.map((p) => (
+      <label key={p.name} style={row}>
+        <span>{label(p)}</span>
+        <input
+          type="number"
+          step="any"
+          min={p.min ?? undefined}
+          max={p.max ?? undefined}
+          value={values[p.name] ?? ""}
+          onChange={(e) => setValues({ ...values, [p.name]: e.target.valueAsNumber })}
+          style={{ width: "7rem" }}
+        />
+      </label>
+    ));
+  }
+
+  const scenarioParams = parameters?.filter((p) => !p.name.startsWith("robot.")) ?? [];
+  const robotParams = parameters?.filter((p) => p.name.startsWith("robot.")) ?? [];
 
   return (
     <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 640, margin: "2rem auto", padding: "0 1rem", lineHeight: 1.5 }}>
       <h1>Robot risk lab</h1>
       <p>
         Physics-based risk analysis for robot insurance. Robots are new enough that there are few past insurance
-        claims to learn from, so this project simulates what happens when something goes wrong. It is being built
-        toward many robot models and many scenario models, with automatic sweeps over their uncertain inputs.
+        claims to learn from, so this project simulates what happens when something goes wrong. Robot models,
+        written by robot makers, are placed into scenario models, written by insurers as a test suite, and
+        simulated together.
       </p>
       <p>
         <a href="./docs/architecture.html">How it works: a guided tour</a> ·{" "}
         <a href={REPO_URL}>Source code on GitHub</a>
       </p>
 
-      <h2>Live demo: an emergency stop</h2>
+      <h2>Live demo: will the robot stop in time?</h2>
       <p>
-        A mobile robot detects a person ahead, waits out its reaction delay, then brakes. Does it stop in time,
-        and if not, how hard does it hit? Change the numbers and press Simulate. The simulation runs entirely in
+        Choose a robot and a scenario, change the numbers, and press Simulate. The simulation runs entirely in
         your browser, using the <a href="https://github.com/CogniPilot/rumoca">Rumoca</a> Modelica compiler.
       </p>
 
@@ -116,21 +187,32 @@ export default function App() {
         {simulator.status === "failed" && `The simulator failed to load: ${simulator.error}`}
       </p>
 
-      <form onSubmit={(e) => { e.preventDefault(); simulate(); }}>
-        {FIELDS.map((f) => (
-          <label key={f.key} style={{ display: "flex", justifyContent: "space-between", gap: "1rem", margin: "0.4rem 0" }}>
-            <span>{f.label} ({f.unit})</span>
-            <input
-              type="number"
-              min={0}
-              step={f.step}
-              value={params[f.key]}
-              onChange={(e) => setParams({ ...params, [f.key]: Number(e.target.value) })}
-              style={{ width: "7rem" }}
-            />
-          </label>
-        ))}
-        <button type="submit" disabled={result.kind === "running" || simulator.status === "failed"}>
+      {/* noValidate: the page checks values against the models' declared limits itself,
+          and explains any problem in words, rather than the browser blocking the submit. */}
+      <form noValidate onSubmit={(e) => { e.preventDefault(); simulate(); }}>
+        <label style={row}>
+          <span>Scenario</span>
+          <select value={choice.scenario} onChange={(e) => setChoice({ ...choice, scenario: e.target.value })}>
+            {CATALOG.scenarios.map((s) => <option key={s.model} value={s.model}>{s.title}</option>)}
+          </select>
+        </label>
+        {fields(scenarioParams)}
+
+        <label style={{ ...row, marginTop: "1rem" }}>
+          <span>Robot</span>
+          <select value={choice.robot} onChange={(e) => setChoice({ ...choice, robot: e.target.value })}>
+            {CATALOG.robots.map((r) => <option key={r.model} value={r.model}>{r.title}</option>)}
+          </select>
+        </label>
+        {fields(robotParams)}
+
+        {!parameters && simulator.status !== "failed" && <p style={muted}>Reading the models' parameters…</p>}
+
+        <button
+          type="submit"
+          style={{ marginTop: "1rem" }}
+          disabled={!parameters || result.kind === "running" || simulator.status === "failed"}
+        >
           {result.kind === "running" ? "Simulating…" : "Simulate"}
         </button>
       </form>

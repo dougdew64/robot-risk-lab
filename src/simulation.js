@@ -32,17 +32,47 @@ export function parseSimulation(raw) {
  * Where and when the robot stopped: the first sample at which its speed has
  * fallen to (effectively) zero.
  *
- * @param {Run} run a run of the EmergencyStop model
+ * Works for EmergencyStop (variables `x` and `v`) and for any study whose
+ * robot follows the RiskLab.Interfaces.MobileRobot interface (pass the prefix
+ * "robot." to read `robot.x` and `robot.v`).
+ *
+ * @param {Run} run
+ * @param {string} [prefix] prepended to the variable names `x` and `v`
  * @returns {{ stoppingDistance: number, stoppingTime: number }}
  */
-export function stoppingFacts(run) {
-  const { x, v } = run.series;
+export function stoppingFacts(run, prefix = "") {
+  const x = series(run, `${prefix}x`);
+  const v = series(run, `${prefix}v`);
   const threshold = 1e-6 * Math.max(Math.abs(v[0]), 1);
   const i = v.findIndex((speed) => speed <= threshold);
   if (i < 0) {
-    throw new Error("the robot had not stopped by the end of the run; lengthen the run");
+    throw new Error("the robot had not stopped by the end of the run");
   }
   return { stoppingDistance: x[i], stoppingTime: run.time[i] };
+}
+
+/**
+ * The value of a variable at the end of the run: how a scenario's outcomes,
+ * such as an impact speed recorded when the robot reached a person, are read.
+ *
+ * @param {Run} run
+ * @param {string} name
+ * @returns {number}
+ */
+export function finalValue(run, name) {
+  const values = series(run, name);
+  return values[values.length - 1];
+}
+
+/**
+ * @param {Run} run
+ * @param {string} name
+ * @returns {number[]}
+ */
+function series(run, name) {
+  const values = run.series[name];
+  if (!values) throw new Error(`the run has no variable named ${name}`);
+  return values;
 }
 
 /**

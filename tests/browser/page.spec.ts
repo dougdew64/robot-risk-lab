@@ -20,7 +20,7 @@ test("with the defaults, the robot reaches the person and the page reports the c
 
 test("a person beyond the stopping distance is never reached", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Person's distance at detection").fill("2");
+  await page.getByLabel("Distance from the robot to the person at the start").fill("2");
   await page.getByRole("button", { name: "Simulate" }).click();
 
   await expect(page.getByText("Stops after")).toHaveText("Stops after 1.60 m in 1.30 s.");
@@ -44,10 +44,36 @@ test("the page reports when the simulator has loaded, and links to the guide", a
   await expect(page).toHaveTitle("Robot risk lab: how it works");
 });
 
-test("zero braking deceleration is refused with an explanation", async ({ page }) => {
+test("a value below a parameter's declared minimum is refused with an explanation", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Braking deceleration").fill("0");
   await page.getByRole("button", { name: "Simulate" }).click();
 
-  await expect(page.getByText("Braking deceleration must be greater than zero")).toBeVisible();
+  // The robot model declares a_brake(min = 0.1); the page enforces it.
+  await expect(page.getByText("Braking deceleration must be at least 0.1 m/s².")).toBeVisible();
+});
+
+test("the form is built from the chosen robot's and scenario's parameters", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("combobox", { name: "Scenario" })).toHaveValue("ExampleScenarios.PersonAhead");
+  await expect(page.getByRole("combobox", { name: "Robot" })).toHaveValue("ExampleRobots.SimpleAMR");
+  // From the scenario model.
+  await expect(page.getByLabel("Robot's speed at the start (m/s)")).toHaveValue("2");
+  // From the robot model, with units from its Modelica declarations.
+  await expect(page.getByLabel("Obstacle detection range (m)")).toHaveValue("5");
+  await expect(page.getByLabel("Robot plus payload mass (kg)")).toHaveValue("1400");
+});
+
+test("a person beyond sensor range is detected only once in range", async ({ page }) => {
+  await page.goto("/");
+  // Range 1.5 m, person 3 m ahead: detected after 1.5 m, stops at 3.1 m, at t = 2.05 s.
+  await page.getByLabel("Distance from the robot to the person at the start").fill("3");
+  await page.getByLabel("Obstacle detection range").fill("1.5");
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  await expect(page.getByText("Stops after")).toHaveText("Stops after 3.10 m in 2.05 s.");
+  // v = sqrt(0.4) = 0.632 m/s, E = 0.5 * 1400 * 0.4 = 280 J.
+  await expect(page.getByText("Reaches the person")).toHaveText(
+    "Reaches the person at 0.63 m/s, carrying 280 J of kinetic energy.",
+  );
 });
