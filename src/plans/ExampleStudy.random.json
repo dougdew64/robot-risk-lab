@@ -9,5 +9,39 @@
   "operator": "operator/ExampleWarehouse.json",
   "method": "stochastic",
   "runs": 200,
-  "seed": 1
+  "seed": 1,
+  "contexts": "insurer/ExampleInsurer.contexts.json",
+  "contextOfUse": "pricing",
+  "resultsAssessment": {
+    "standard": "NASA-STD-7009B",
+    "assessedBy": "robot-risk-lab examples",
+    "independent": false,
+    "date": "2026-11-29",
+    "factors": {
+      "useAssessment": {
+        "level": 1,
+        "rationale": "This is the model's first use for such a study, and the plan goes outside the model's verified ranges: it varies the safety layer's response time, which isn't verified at all, and payloads below the verified 600 kg."
+      },
+      "inputPedigree": {
+        "level": 1,
+        "rationale": "The inputs' sources are known (the insurer's, vendor's and operator's files, each versioned), but the values are illustrative."
+      },
+      "uncertainty": {
+        "level": 2,
+        "rationale": "The sources of uncertainty the three owners declare are quantified and propagated to the outcomes by random sampling. Other known sources (perception, the person's motion) aren't included."
+      },
+      "robustness": {
+        "level": 0,
+        "rationale": "Random sampling doesn't quantify the outcomes' sensitivity to individual parameters."
+      },
+      "useReview": {
+        "level": 0,
+        "rationale": "The study hasn't been reviewed."
+      },
+      "useManagement": {
+        "level": 1,
+        "rationale": "Plans and results are under version control and tested continuously; the process is documented informally."
+      }
+    }
+  }
 }

@@ -157,6 +157,11 @@ The open design questions, and the precedent each one draws on, are tracked in
   OpenSCENARIO's distribution vocabulary, and each owner may set only its own parameters. Plans run
   as a grid or as seeded random samples, in the demo page or with `npm run sweep`, and every run is
   assessed.
+- **Credibility, following NASA-STD-7009B:** a robot model's dossier carries its capability
+  assessment, a study plan carries a results assessment for an insurer's context of use (such as
+  screening or pricing), and every study plan's results come with a credibility report: each
+  factor's level against its threshold, gaps, placards and disclosure of what the results rely on.
+  See [`docs/credibility.md`](docs/credibility.md).
 - [`src/models/EmergencyStop.mo`](src/models/EmergencyStop.mo) is the original single,
   self-contained model, kept as the simplest teaching example.
 

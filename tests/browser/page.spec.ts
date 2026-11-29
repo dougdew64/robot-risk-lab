@@ -187,3 +187,32 @@ test("a study plan runs in the browser and gives the same summary as in Node", a
     "18 near misses; safety-layer interventions: 36.",
   );
 });
+
+test("a study plan's results come with a credibility report", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("Simulator loaded.");
+  await page.getByRole("combobox", { name: "Study plan" }).selectOption("ExampleStudy.grid");
+  await page.getByRole("button", { name: "Run study plan" }).click();
+
+  // The same report as tests/credibility.test.mjs.
+  await expect(page.locator("p", { hasText: "Context of use:" })).toContainText("criticality yellow");
+  await expect(page.getByText("factors fall short of their thresholds")).toHaveText(
+    "3 of 11 factors fall short of their thresholds.",
+  );
+  const capability = page.getByRole("table", { name: "Model capability (from the vendor's dossier)" });
+  await expect(capability.getByRole("row", { name: /Data Pedigree/ })).toContainText("01gap");
+  await expect(page.getByText("Placard:")).toBeVisible();
+  await expect(page.getByText("rely on a model supplied by its vendor")).toBeVisible();
+});
+
+test("a single run says how far the robot model is credible, or that it has no dossier", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByText("Credibility:")).toContainText("this robot model has no dossier");
+
+  await page.getByRole("combobox", { name: "Robot" }).selectOption("ExampleRobots.TwoLayerAMR");
+  await page.getByRole("button", { name: "Simulate" }).click();
+  await expect(page.getByText("Credibility:")).toContainText(
+    "Data Pedigree 0, Verification 2, Validation 1, Development Technical Review 0, Development Process/Product Management 1",
+  );
+});

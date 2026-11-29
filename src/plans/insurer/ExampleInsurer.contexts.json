@@ -1,0 +1,29 @@
+{
+  "owner": "insurer",
+  "name": "ExampleInsurer.contexts",
+  "version": "0.1.0",
+  "example": true,
+  "note": "EXAMPLE contexts of use and thresholds, not recommendations. NASA-STD-7009B sets no required levels: those relying on a model's results set thresholds for each factor, informed by the criticality of their decision (decision consequence and model influence). See docs/credibility.md.",
+  "contexts": {
+    "screening": {
+      "title": "Screening: a first look, checked against other information before any decision",
+      "description": "Results flag robots or configurations for closer study. Other information (inspection, test data, expert judgment) decides.",
+      "decisionConsequence": "IV",
+      "modelInfluence": "2",
+      "thresholds": {
+        "capability": { "dataPedigree": 1, "verification": 2, "validation": 1, "developmentReview": 1, "developmentManagement": 1 },
+        "results": { "useAssessment": 1, "inputPedigree": 1, "uncertainty": 1, "robustness": 1, "useReview": 1, "useManagement": 1 }
+      }
+    },
+    "pricing": {
+      "title": "Pricing: results set the terms of an insurance product",
+      "description": "With little claims history for the robot, the model's results are the main evidence for a decision about injury, up to death.",
+      "decisionConsequence": "V",
+      "modelInfluence": "5",
+      "thresholds": {
+        "capability": { "dataPedigree": 3, "verification": 3, "validation": 3, "developmentReview": 3, "developmentManagement": 2 },
+        "results": { "useAssessment": 3, "inputPedigree": 3, "uncertainty": 3, "robustness": 3, "useReview": 3, "useManagement": 2 }
+      }
+    }
+  }
+}

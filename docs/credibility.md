@@ -5,10 +5,11 @@ document records how the project will establish and report how far a model's res
 trusted, following NASA-STD-7009B and the other precedents in
 [design question 4](design-questions.md#4-trust-and-model-credibility).
 
-**Status.** Stages 1 and 2 of 4 are done. The standard has been read, and its definitions are
+**Status.** Stages 1 to 3 of 4 are done. The standard has been read, and its definitions are
 recorded as data in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json).
-Robot models can have a dossier carrying their capability assessment ([below](#the-dossier)). Stages 3
-and 4 (context-of-use thresholds and disclosure; spot checks) are to come.
+Robot models can have a dossier carrying their capability assessment ([below](#the-dossier)). Study
+plans name a context of use and carry a results assessment, and their results come with a credibility
+report ([below](#context-of-use-and-the-credibility-report)). Stage 4 (spot checks) is to come.
 
 ## What NASA-STD-7009B says
 
@@ -137,6 +138,56 @@ no real robot behind it:
 
 Levels this low are correct for an example. A real robot's dossier would raise Data Pedigree and
 Validation with measurements on the robot, and Development Technical Review with independent review.
+
+## Context of use and the credibility report
+
+**Contexts of use belong to the insurer.** A file in the insurer's folder,
+[`src/plans/insurer/ExampleInsurer.contexts.json`](../src/plans/insurer/ExampleInsurer.contexts.json),
+defines each context: its decision consequence and model influence (and so its criticality on NASA's
+matrix) and a threshold for each of the eleven factors. The two example contexts:
+
+| Context | Consequence | Influence | Criticality |
+|---|---|---|---|
+| Screening: a first look, checked against other information | IV (severe injury) | 2 (minor) | yellow |
+| Pricing: results set the terms of an insurance product | V (permanent disability or death) | 5 (controlling) | red |
+
+**Their thresholds are examples, not recommendations,** and the file says so: NASA-STD-7009B sets
+no required levels.
+
+**A study plan names its context and carries a results assessment:** the six results factors, each
+with a level and rationale, stated by whoever runs the study (see
+[`src/plans/ExampleStudy.grid.json`](../src/plans/ExampleStudy.grid.json)).
+
+**Claims are checked against the study itself** (`checkResultsAssessment` in
+[`src/credibility.js`](../src/credibility.js)), following the standard's definitions:
+
+- Use Assessment 3 needs every robot parameter the plan sets within the dossier's *verified* ranges,
+  and 4 within its *validated* ranges;
+- Uncertainty Characterization 2 needs a plan that varies a parameter, and 3 or more a stochastic
+  plan, which propagates the declared uncertainties to the results;
+- Results Robustness 2 or more needs a plan that varies a parameter, so sensitivities are quantified.
+
+**Every study plan's results come with a credibility report** (`credibilityReport`), on the demo page
+and from `npm run sweep`:
+
+- the context of use and its criticality;
+- each factor's level against its threshold, five capability factors from the dossier and six
+  results factors from the plan, shown separately and never combined, with gaps marked;
+- problems, such as a robot with no dossier or a claim the study contradicts;
+- **placards** for results outside the model's validated domain, or outside its verified domain
+  too, naming the parameters;
+- **disclosure** of what the results rely on: the vendor's model (its version and software version)
+  and claims, whether each assessment was self-assessed or independent, and any example or placeholder
+  material.
+
+A single run on the page has no context of use. It shows the robot's capability levels from its
+dossier (or that it has none) and what the result relies on.
+
+**The example plans' reports** are honest about example material. The grid plan, for screening
+(yellow), falls short on three factors: Data Pedigree, Development Technical Review and Use/Analysis
+Technical Review. The random plan, for pricing (red), falls short on all eleven, and goes outside the
+model's verified ranges: it varies the safety layer's response time and payloads below 600 kg. That
+is the right answer for a model with no real robot behind it.
 
 ## Also from the standard
 

@@ -70,7 +70,7 @@
   ],
   "capabilityAssessment": {
     "standard": "NASA-STD-7009B",
-    "assessedBy": "robot-risk-lab examples (self-assessment)",
+    "assessedBy": "robot-risk-lab examples",
     "independent": false,
     "date": "2026-11-29",
     "factors": {

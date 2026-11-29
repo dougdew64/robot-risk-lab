@@ -11,9 +11,10 @@ import { dirname, resolve } from "node:path";
 import * as rumoca from "@cognipilot/rumoca";
 import { parseSimulation } from "../src/simulation.js";
 import { checkVersions, composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.js";
-import { readController, readLibrary } from "./library.mjs";
+import { readController, readDossiers, readLibrary, readStandard } from "./library.mjs";
 import { controllerInputs, controllerParameters, runCoSimulation } from "../src/cosim.js";
-import { expandPlan, runPlan, summarize } from "../src/sweep.js";
+import { expandPlan, plannedRobotParameters, runPlan, summarize } from "../src/sweep.js";
+import { credibilityReport, dossiersByModel } from "../src/credibility.js";
 
 const args = process.argv.slice(2);
 const planPath = args.find((a) => !a.startsWith("--"));
@@ -40,6 +41,7 @@ const files = {
   insurer: read(resolve(base, plan.insurer)),
   vendor: read(resolve(base, plan.vendor)),
   operator: read(resolve(base, plan.operator)),
+  contexts: plan.contexts ? read(resolve(base, plan.contexts)) : null,
 };
 
 const robot = CATALOG.robots.find((r) => r.model === plan.robot);
@@ -77,6 +79,22 @@ const results = runPlan({
 });
 if (process.stderr.isTTY) process.stderr.write("\n");
 const summary = summarize(results);
+const bodyRegions = read(new URL("src/assessment/body-regions.json", root));
+const guidelines = read(new URL("src/assessment/rating-guidelines.json", root));
+const credibility = files.contexts && plan.contextOfUse && plan.resultsAssessment
+  ? credibilityReport({
+      standard: readStandard(),
+      contexts: files.contexts,
+      contextOfUse: plan.contextOfUse,
+      dossier: dossiersByModel(readDossiers())[plan.robot],
+      model: plan.robot,
+      resultsAssessment: plan.resultsAssessment,
+      method: plan.method,
+      runs,
+      planned: plannedRobotParameters(files),
+      placeholders: bodyRegions.placeholder || guidelines.placeholder,
+    })
+  : null;
 
 console.log(`${plan.title} (${((performance.now() - started) / 1000).toFixed(1)} s)`);
 console.log(`files: insurer ${files.insurer.name} ${files.insurer.version}, vendor ${files.vendor.name} ` +
@@ -93,8 +111,19 @@ if (summary.worstContact) {
   console.log(`worst contact: ${c.assessment.contact?.peakForce.toFixed(0)} N at ${c.assessment.contact?.speed.toFixed(2)} m/s, ` +
     `with ${JSON.stringify(pick(c.overrides, Object.keys(files.insurer.parameters), files))}`);
 }
+if (credibility) {
+  const colour = { G: "green", Y: "yellow", R: "red" }[credibility.criticality];
+  console.log(`\ncredibility (NASA-STD-7009B), context of use: ${credibility.contextOfUse} ` +
+    `(consequence ${credibility.context.decisionConsequence}, influence ${credibility.context.modelInfluence}: ${colour})`);
+  for (const [label, factors] of [["capability", credibility.capability], ["results", credibility.results]]) {
+    console.log(`  ${label}: ` + factors.map((f) => `${f.name.replace("M&S ", "")} ${f.level}/${f.threshold}${f.meets ? "" : " GAP"}`).join("; "));
+  }
+  for (const p of credibility.problems) console.log(`  problem: ${p}`);
+  for (const p of credibility.placards) console.log(`  placard: ${p}`);
+  for (const d of credibility.disclosure) console.log(`  disclosure: ${d}`);
+}
 if (outPath) {
-  writeFileSync(outPath, JSON.stringify({ plan, versions: { packages: versions, controller: controllerVersion }, summary, results }, null, 2));
+  writeFileSync(outPath, JSON.stringify({ plan, versions: { packages: versions, controller: controllerVersion }, summary, credibility, results }, null, 2));
   console.log(`results written to ${outPath}`);
 }
 

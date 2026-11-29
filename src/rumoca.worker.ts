@@ -19,8 +19,10 @@ import init, {
 import { controllerParameters, runCoSimulation, type ControllerExports } from "./cosim.js";
 import { parseSimulation, runToJson } from "./simulation.js";
 import { checkVersions, parseParameters, registerLibrary } from "./study.js";
-import { LIBRARY } from "./library";
-import { expandPlan, runPlan, summarize } from "./sweep.js";
+import { DOSSIERS, LIBRARY } from "./library";
+import { expandPlan, plannedRobotParameters, runPlan, summarize } from "./sweep.js";
+import { credibilityReport, dossiersByModel, type Dossier, type Standard } from "./credibility.js";
+import standard from "./credibility/nasa-std-7009b.json";
 import { CONTROLLERS } from "./controllers";
 import { planFiles } from "./plans";
 import bodyRegions from "./assessment/body-regions.json";
@@ -163,8 +165,25 @@ async function answer(request: WorkerRequest): Promise<string> {
           }
         },
       });
+      const plan = files.plan;
+      const credibility =
+        files.contexts && plan.contextOfUse && plan.resultsAssessment
+          ? credibilityReport({
+              standard: standard as Standard,
+              contexts: files.contexts,
+              contextOfUse: plan.contextOfUse,
+              dossier: dossiersByModel(DOSSIERS as Dossier[])[plan.robot],
+              model: plan.robot,
+              resultsAssessment: plan.resultsAssessment,
+              method: plan.method,
+              runs,
+              planned: plannedRobotParameters(files),
+              placeholders: bodyRegions.placeholder || ratingGuidelines.placeholder,
+            })
+          : null;
       return JSON.stringify({
         summary: summarize(results),
+        credibility,
         versions: {
           packages: Object.entries(checkVersions(LIBRARY)).map(([name, version]) => `${name} ${version}`).join(", "),
           ...(manifest ? { controller: `${manifest.modelName} ${manifest.version}` } : {}),

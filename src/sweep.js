@@ -35,6 +35,8 @@
  *   robot: string, scenario: string,
  *   insurer: string, vendor: string, operator: string,
  *   method: "deterministic" | "stochastic", runs?: number, seed?: number,
+ *   contexts?: string, contextOfUse?: string,
+ *   resultsAssessment?: import("./credibility.js").ResultsAssessment,
  * }} StudyPlan
  * @typedef {{ name: string, defaultValue: number, min: number | null, max: number | null }} ParameterLimits
  */
@@ -43,6 +45,18 @@ import { assess, robotProperties } from "./assessment.js";
 
 const DETERMINISTIC = ["DistributionSet", "DistributionRange"];
 const STOCHASTIC = ["UniformDistribution", "NormalDistribution", "ProbabilityDistributionSet"];
+
+/**
+ * The robot parameters a plan's vendor and operator files set ("robot.x"):
+ * the ones whose values a credibility report checks against the model's
+ * verified and validated ranges.
+ *
+ * @param {{ vendor: VendorFile, operator: OperatorFile }} files
+ * @returns {string[]}
+ */
+export function plannedRobotParameters({ vendor, operator }) {
+  return [...Object.keys(vendor.specifications), ...Object.keys(operator.configuration)].map((n) => `robot.${n}`);
+}
 
 /** The most runs a plan may expand to. */
 export const MAX_RUNS = 10000;

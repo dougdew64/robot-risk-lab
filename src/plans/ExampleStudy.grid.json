@@ -7,5 +7,39 @@
   "insurer": "insurer/ExampleInsurer.PersonStepsOut.grid.json",
   "vendor": "vendor/ExampleRobots.TwoLayerAMR.grid.json",
   "operator": "operator/ExampleWarehouse.grid.json",
-  "method": "deterministic"
+  "method": "deterministic",
+  "contexts": "insurer/ExampleInsurer.contexts.json",
+  "contextOfUse": "screening",
+  "resultsAssessment": {
+    "standard": "NASA-STD-7009B",
+    "assessedBy": "robot-risk-lab examples",
+    "independent": false,
+    "date": "2026-11-29",
+    "factors": {
+      "useAssessment": {
+        "level": 1,
+        "rationale": "This is the model's first use for such a study. Every robot parameter the plan sets is within the model's verified ranges."
+      },
+      "inputPedigree": {
+        "level": 1,
+        "rationale": "The inputs' sources are known (the insurer's, vendor's and operator's files, each versioned), but the values are illustrative and their uncertainties are only partly estimated."
+      },
+      "uncertainty": {
+        "level": 1,
+        "rationale": "Some sources of uncertainty (braking tolerance, payload, where the person steps out) are identified and bounded by the grid; their propagation to the outcomes isn't analysed statistically."
+      },
+      "robustness": {
+        "level": 2,
+        "rationale": "The grid quantifies how outcomes depend on three varied parameters. Sensitivities to the others, and to combinations, aren't quantified."
+      },
+      "useReview": {
+        "level": 0,
+        "rationale": "The study hasn't been reviewed."
+      },
+      "useManagement": {
+        "level": 1,
+        "rationale": "Plans and results are under version control and tested continuously; the process is documented informally."
+      }
+    }
+  }
 }

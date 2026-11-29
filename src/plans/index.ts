@@ -1,8 +1,9 @@
 // The study plans available to the page, and the insurer's, vendor's and
-// operator's files they refer to. Vite gathers every JSON file in this folder
+// operator's files they refer to (including the insurer's contexts of use). Vite gathers every JSON file in this folder
 // at build time; a plan names its three files by path, relative to here.
 
 import type { InsurerFile, OperatorFile, StudyPlan, VendorFile } from "../sweep.js";
+import type { ContextsFile } from "../credibility.js";
 
 const FILES = import.meta.glob<unknown>("./**/*.json", { import: "default", eager: true });
 
@@ -26,5 +27,6 @@ export function planFiles(name: string) {
     insurer: file(plan.insurer) as InsurerFile,
     vendor: file(plan.vendor) as VendorFile,
     operator: file(plan.operator) as OperatorFile,
+    contexts: plan.contexts ? (file(plan.contexts) as ContextsFile) : null,
   };
 }

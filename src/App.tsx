@@ -5,7 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";
 import { RUN_CONTROL_PARAMETERS, checkVersions, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
-import { CATALOG, LIBRARY } from "./library";
+import { CATALOG, DOSSIERS, LIBRARY } from "./library";
+import { capabilityProfile, dossiersByModel, type Dossier, type Standard, credibilityReport } from "./credibility.js";
+import standardJson from "./credibility/nasa-std-7009b.json";
 import { controllerInputs, controllerParameters } from "./cosim.js";
 import { CONTROLLERS } from "./controllers";
 import { PLANS } from "./plans";
@@ -20,6 +22,10 @@ const REPO_URL = "https://github.com/dougdew64/robot-risk-lab";
 // loads (design question 6). Every result says which versions it used.
 const VERSIONS: Record<string, string> = checkVersions(LIBRARY);
 
+// NASA-STD-7009B's credibility factors, and each robot model's dossier (docs/credibility.md).
+const STANDARD = standardJson as Standard;
+const DOSSIER_BY_MODEL = dossiersByModel(DOSSIERS as Dossier[]);
+
 /** The versions a result used: every package, and the controller if any. */
 function versionsText(controller: { manifest: { modelName: string; version: string } } | null) {
   const packages = Object.entries(VERSIONS).map(([name, version]) => `${name} ${version}`).join(", ");
@@ -33,11 +39,12 @@ const MAX_DURATION = 60;
 type Choice = { robot: string; scenario: string };
 
 type SweepSummary = ReturnType<typeof import("./sweep.js").summarize>;
+type CredibilityReport = ReturnType<typeof credibilityReport>;
 type Sweep =
   | { kind: "idle" }
   | { kind: "running"; done: number; total: number }
   | { kind: "error"; message: string }
-  | { kind: "done"; summary: SweepSummary; versions: Record<string, string> };
+  | { kind: "done"; summary: SweepSummary; credibility: CredibilityReport | null; versions: Record<string, string> };
 
 // A request without its id: Omit applied to each kind of request separately.
 type Unnumbered<T> = T extends unknown ? Omit<T, "id"> : never;
@@ -364,6 +371,7 @@ export default function App() {
             </p>
           )}
 <AssessmentView assessment={result.assessment} />
+          <CapabilityView model={requested.current.robot} />
           <p style={muted}>Models: {versionsText(studyFor(requested.current).controller)}.</p>
           <p style={muted}>
             One deterministic run with the values above. A risk estimate would sweep these inputs over their
@@ -451,7 +459,7 @@ function AssessmentView({ assessment: a }: { assessment: Assessment }) {
 }
 
 /** The summary of a study plan's runs. */
-function SweepView({ sweep: { summary: s, versions } }: { sweep: Extract<Sweep, { kind: "done" }> }) {
+function SweepView({ sweep: { summary: s, credibility, versions } }: { sweep: Extract<Sweep, { kind: "done" }> }) {
   const muted = { color: "#666", fontSize: "0.9em" };
   const percent = (n: number) => `${((100 * n) / s.runs).toFixed(0)}%`;
   const worst = s.worstContact?.assessment.contact;
@@ -487,6 +495,92 @@ function SweepView({ sweep: { summary: s, versions } }: { sweep: Extract<Sweep, 
         {versions.vendor}; operator {versions.operator}. Assessment with
         placeholder body regions v{versions.bodyRegions} and rating guidelines v{versions.ratingGuidelines}.
       </p>
+      {credibility && <CredibilityView report={credibility} />}
     </section>
+  );
+}
+
+const CRITICALITY = { G: "green", Y: "yellow", R: "red" } as const;
+const CRITICALITY_COLOUR = { G: "#2e7d32", Y: "#b58900", R: "#c62828" } as const;
+
+/**
+ * How far a study plan's results can be trusted, following NASA-STD-7009B:
+ * each factor's level against its threshold for the plan's context of use.
+ * Factors are shown separately, never combined.
+ */
+function CredibilityView({ report: r }: { report: CredibilityReport }) {
+  const muted = { color: "#666", fontSize: "0.9em" };
+  const cell = { padding: "0.15rem 0.5rem", borderBottom: "1px solid #ddd", textAlign: "left" as const };
+  const table = (label: string, factors: CredibilityReport["capability"]) => (
+    <table style={{ borderCollapse: "collapse", margin: "0.5rem 0", fontSize: "0.95em" }} aria-label={label}>
+      <thead>
+        <tr>
+          <th style={cell}>{label}</th>
+          <th style={cell}>Level</th>
+          <th style={cell}>Threshold</th>
+          <th style={cell}></th>
+        </tr>
+      </thead>
+      <tbody>
+        {factors.map((f) => (
+          <tr key={f.id}>
+            <td style={cell}>{f.name.replace("M&S ", "")}</td>
+            <td style={cell}>{f.level}</td>
+            <td style={cell}>{f.threshold}</td>
+            <td style={{ ...cell, color: f.meets ? "#2e7d32" : "#c62828" }}>{f.meets ? "meets" : "gap"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+  return (
+    <section style={{ borderTop: "1px solid #ccc", marginTop: "1rem", paddingTop: "0.5rem" }}>
+      <h3 style={{ margin: "0.5rem 0" }}>Credibility</h3>
+      <p>
+        Context of use: <b>{r.context.title}</b>. Decision consequence {r.context.decisionConsequence}, model
+        influence {r.context.modelInfluence}: criticality{" "}
+        <b style={{ color: CRITICALITY_COLOUR[r.criticality] }}>{CRITICALITY[r.criticality]}</b>.
+      </p>
+      {table("Model capability (from the vendor's dossier)", r.capability)}
+      {table("These results (from the study's assessment)", r.results)}
+      <p>
+        {r.gaps.length === 0
+          ? "Every factor meets its threshold."
+          : `${r.gaps.length} of ${r.capability.length + r.results.length} factors fall short of their thresholds.`}
+      </p>
+      {r.problems.map((p) => <p key={p} style={{ color: "crimson" }}>Problem: {p}</p>)}
+      {r.placards.map((p) => <p key={p}><b>Placard:</b> {p}</p>)}
+      <ul style={muted}>
+        {r.disclosure.map((d) => <li key={d}>{d}</li>)}
+      </ul>
+      <p style={muted}>
+        Levels run from 0 (insufficient evidence) to 4, as defined in NASA-STD-7009B. Following the standard, factors
+        aren't combined into a single score.
+      </p>
+    </section>
+  );
+}
+
+/** For a single run: the robot model's capability assessment, from its dossier, and what the result relies on. */
+function CapabilityView({ model }: { model: string }) {
+  const muted = { color: "#666", fontSize: "0.9em" };
+  const dossier = DOSSIER_BY_MODEL[model];
+  if (!dossier) {
+    return (
+      <p style={muted}>
+        Credibility: this robot model has no dossier, so it has no capability assessment (every NASA-STD-7009B factor
+        at level 0). The result relies entirely on the vendor's model, unassessed.
+      </p>
+    );
+  }
+  const profile = capabilityProfile(dossier, STANDARD);
+  return (
+    <p style={muted}>
+      Credibility: the model's capability, {dossier.capabilityAssessment.independent ? "independently assessed" : "self-assessed by its vendor"}{" "}
+      (NASA-STD-7009B, levels 0 to 4):{" "}
+      {profile.map((f) => `${f.name.replace("M&S ", "")} ${f.level}`).join(", ")}.
+      {dossier.example && " Its dossier is an example, with no real robot behind it."} A single run has no context of use:
+      run a study plan to see the results assessed against thresholds.
+    </p>
   );
 }
