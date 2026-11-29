@@ -35,3 +35,19 @@ test("a changed input reaches the simulation", async ({ page }) => {
 
   await expect(page.getByText("Stops after")).toHaveText("Stops after 2.60 m in 2.30 s.");
 });
+
+test("the page reports when the simulator has loaded, and links to the guide", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("status")).toHaveText("Simulator loaded.");
+
+  await page.getByRole("link", { name: "How it works: a guided tour" }).click();
+  await expect(page).toHaveTitle("Robot risk lab: how it works");
+});
+
+test("zero braking deceleration is refused with an explanation", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Braking deceleration").fill("0");
+  await page.getByRole("button", { name: "Simulate" }).click();
+
+  await expect(page.getByText("Braking deceleration must be greater than zero")).toBeVisible();
+});

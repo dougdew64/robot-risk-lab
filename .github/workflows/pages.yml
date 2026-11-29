@@ -1,0 +1,53 @@
+# Test, build and publish the site to GitHub Pages on every push to main.
+# The site is the live demo (index.html) plus the architecture guide
+# (docs/architecture.html), both built by Vite into dist/.
+# If any test fails, nothing is published and the previous site stays up.
+
+name: Deploy site to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push replaces a queued one.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Test the model in Node
+        run: npm test
+      - name: Install browsers for Playwright
+        run: npx playwright install --with-deps firefox chromium
+      - name: Test the page in Firefox and Chromium
+        run: npm run test:browser
+      - name: Build the site
+        run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

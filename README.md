@@ -2,6 +2,11 @@
 
 **Physics-based risk analysis for robot insurance.**
 
+- **[▶ Try the live demo](https://dougdew64.github.io/robot-risk-lab/)**: simulate a robot's
+  emergency stop in your browser. Nothing to install.
+- **[How it works](https://dougdew64.github.io/robot-risk-lab/docs/architecture.html)**: a guided
+  tour of the project and the technologies it uses.
+
 Insurers price a policy from two estimates: how often losses happen and how severe each one is.
 For robots — warehouse mobile robots, collaborative arms, delivery robots — there is little claims
 history to estimate either from. This project explores the half that physics can supply: given a
@@ -64,9 +69,10 @@ Beyond the robot models, scenario models and sweeps described above:
 
 ## Learning the codebase
 
-[`docs/architecture.html`](docs/architecture.html) is a beginner-friendly tour of the project. It
-explains HTML, modern JavaScript, TypeScript, React, Web Workers, WebAssembly, Modelica, Node.js,
-Vite and the tests, using this project's own code as the examples. Open it in a browser.
+[How it works](https://dougdew64.github.io/robot-risk-lab/docs/architecture.html) is a
+beginner-friendly tour of the project. It explains HTML, modern JavaScript, TypeScript, React, Web
+Workers, WebAssembly, Modelica, Node.js, Vite and the tests, using this project's own code as the
+examples. Its source is [`docs/architecture.html`](docs/architecture.html).
 
 ## Running it
 
@@ -82,6 +88,13 @@ npm run build     # type-check and production build into dist/
 ```
 
 The Rumoca WebAssembly module is about 38 MB (12 MB compressed), so the first load takes a moment.
+
+## Publishing
+
+Every push to `main` runs [`.github/workflows/pages.yml`](.github/workflows/pages.yml) on GitHub:
+it runs both test suites, builds the site, and publishes it to
+[GitHub Pages](https://dougdew64.github.io/robot-risk-lab/). If a test fails, nothing is published
+and the previous site stays up.
 
 ## License
 

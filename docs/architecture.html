@@ -79,6 +79,8 @@
 <h1>Robot risk lab: how it works</h1>
 <p class="lede">A guided tour of this project. It explains each technology the project uses, using this project's own code as
 the example.</p>
+<p><a href="../index.html">Try the live demo</a> ·
+<a href="https://github.com/dougdew64/robot-risk-lab">Source code on GitHub</a></p>
 
 <nav class="toc">
   <strong>Contents</strong>
@@ -101,7 +103,7 @@ the example.</p>
         <li><a href="#tests">The tests: <code>node:test</code> and Playwright</a></li>
       </ol>
     </li>
-    <li><a href="#dev-vs-build">Development mode versus the production build</a></li>
+    <li><a href="#dev-vs-build">Development, building and publishing</a></li>
     <li><a href="#glossary">Glossary</a></li>
     <li><a href="#try">Things to try</a></li>
   </ol>
@@ -211,6 +213,7 @@ models and sweep logic are added.</p>
   <tr><td><code>tsconfig.json</code></td><td>JSON</td><td>Settings for the TypeScript type checker.</td></tr>
   <tr><td><code>vite.config.ts</code></td><td>TypeScript</td><td>Settings for Vite, the tool that serves and builds the page.</td></tr>
   <tr><td><code>playwright.config.ts</code></td><td>TypeScript</td><td>Settings for Playwright: which browsers to test and how to start the page.</td></tr>
+  <tr><td><code>.github/workflows/pages.yml</code></td><td>YAML</td><td>Instructions for GitHub: on every push, test, build and publish the site (<a href="#publishing">section 6</a>).</td></tr>
 </table>
 
 <p>Two folders appear when you run things, and neither is saved in git: <code>node_modules/</code>
@@ -324,9 +327,16 @@ screen, it creates the worker. Creating it is what makes the browser download th
   return () =&gt; w.terminate();   <span class="c">// clean-up: stop the worker if App goes away</span>
 }, []);</code></pre>
 <p>Inside the worker, the first thing that runs is <code>init()</code>, which fetches the
-<code>.wasm</code> file and gets it ready. It does this once and keeps the result:</p>
+<code>.wasm</code> file and gets it ready. It does this once and keeps the result. When loading
+finishes, the worker tells the page, which changes the status line to "Simulator loaded.":</p>
 <p class="file">src/rumoca.worker.ts</p>
-<pre><code>const ready = init();</code></pre>
+<pre><code>const ready = init();
+ready.then(
+  () =&gt; send({ kind: "ready" }),
+  (error) =&gt; send({ kind: "load-failed", error: String(error) }),
+);</code></pre>
+<p>You can press Simulate before loading finishes; the worker simply waits for loading to complete
+before it runs the simulation.</p>
 </li>
 
 <li>
@@ -348,8 +358,11 @@ const request: SimulateRequest = {
   dt: 0.001,                      <span class="c">// record a value every millisecond</span>
   overrides: { m: params.m, v0: params.v0, t_react: params.t_react, a_brake: params.a_brake },
 };
+pending.current = params;         <span class="c">// remember the inputs, to interpret the reply</span>
 setResult({ kind: "running" });   <span class="c">// the button now says "Simulating…"</span>
 w.postMessage(request);</code></pre>
+<p>Before any of this, <code>simulate()</code> checks that the braking deceleration is greater than
+zero. Otherwise the robot would never stop, and the page shows an explanation instead.</p>
 </li>
 
 <li>
@@ -362,14 +375,16 @@ string back.</p>
 const raw = simulate_model(source, model, tEnd, dt, "auto", JSON.stringify(overrides));
 reply = { ok: true, raw };
 ...
-self.postMessage(reply);</code></pre>
+send({ kind: "reply", reply });</code></pre>
 <p>The <code>"auto"</code> argument lets Rumoca choose which numerical solver to use.</p>
 </li>
 
 <li>
 <p><strong>The page reads the result.</strong> Back on the main thread, the reply arrives in
-<code>w.onmessage</code>. Three functions from <code>simulation.js</code> turn the raw JSON into
-answers:</p>
+<code>w.onmessage</code>, the message handler <code>App</code> set up when it created the worker. It
+checks the message's <code>kind</code> (<code>"ready"</code>, <code>"load-failed"</code> or
+<code>"reply"</code>) and, for a reply, uses three functions from <code>simulation.js</code> to turn the raw JSON
+into answers:</p>
 <ul>
   <li><code>parseSimulation</code> turns the JSON into a list of times plus one list of values for
   each variable (<code>x</code>, <code>v</code>, <code>E</code>).</li>
@@ -569,18 +584,24 @@ people exchanging letters:</p>
 
 <table>
   <tr><th></th><th>On the page (App.tsx)</th><th>In the worker (rumoca.worker.ts)</th></tr>
-  <tr><td>Send</td><td><code>w.postMessage(request)</code></td><td><code>self.postMessage(reply)</code></td></tr>
+  <tr><td>Send</td><td><code>w.postMessage(request)</code></td><td><code>self.postMessage(message)</code> (wrapped in a small <code>send</code> function)</td></tr>
   <tr><td>Receive</td><td><code>w.onmessage = (event) =&gt; { ... event.data ... }</code></td><td><code>self.onmessage = async (event) =&gt; { ... event.data ... }</code></td></tr>
 </table>
 
 <p>Inside a worker, <code>self</code> means "this worker". The message arrives as
 <code>event.data</code>. The browser copies the data across, so each side has its own copy.</p>
 
-<p>The two message shapes are declared once, as TypeScript types in the worker file, and imported by
-the page. That way both sides agree on what a request and a reply look like:</p>
+<p>The message shapes are declared once, as TypeScript types in the worker file, and imported by the
+page. That way both sides agree on what each message looks like. The page sends only one kind of
+message, a request. The worker sends three kinds, told apart by their <code>kind</code> field:</p>
 <p class="file">src/rumoca.worker.ts</p>
 <pre><code>export type SimulateRequest = { source: string; model: string; tEnd: number; dt: number; overrides: Record&lt;string, number&gt; };
-export type SimulateReply = { ok: true; raw: string } | { ok: false; error: string };</code></pre>
+export type SimulateReply = { ok: true; raw: string } | { ok: false; error: string };
+
+export type WorkerMessage =
+  | { kind: "ready" }                          <span class="c">// the simulator has loaded</span>
+  | { kind: "load-failed"; error: string }     <span class="c">// it couldn't load</span>
+  | { kind: "reply"; reply: SimulateReply };   <span class="c">// the answer to a request</span></code></pre>
 <p>The page imports them with <code>import type</code>, which brings in only the types (erased before
 running), not the worker's code.</p>
 
@@ -746,7 +767,7 @@ and it works in two modes:</p>
   host <code>dist/</code>. <code>npm run preview</code> serves it locally so you can check it.</li>
 </ul>
 
-<p>This project uses three Vite features you'll spot in the code:</p>
+<p>This project uses four Vite features you'll spot in the code:</p>
 
 <p><strong>1. Importing a file as text.</strong> The <code>?raw</code> suffix means "give me this
 file's contents as a string". That's how the Modelica model reaches the page:</p>
@@ -765,6 +786,20 @@ would move the glue away from its <code>.wasm</code>. The config tells Vite not 
 <pre><code>optimizeDeps: { exclude: ["@cognipilot/rumoca"] },
 worker: { format: "es" },   <span class="c">// build the worker as a modern module, so it can use import</span></code></pre>
 
+<p><strong>4. Building a site that can live anywhere, with two pages.</strong> On GitHub Pages the
+site lives under <code>/robot-risk-lab/</code>, not at the top of a web address. Setting
+<code>base: "./"</code> makes every link between the site's files relative ("next to me" rather than
+"at the top of the server"), so the same build works locally and on GitHub Pages. The
+<code>input</code> setting lists the site's two pages, the demo and this guide, so one build produces
+both:</p>
+<p class="file">vite.config.ts</p>
+<pre><code>base: "./",
+build: {
+  rollupOptions: {
+    input: { main: "index.html", architecture: "docs/architecture.html" },
+  },
+},</code></pre>
+
 <!-- ------------------------------------------------------------ -->
 <h3 id="tests">5.10 The tests: <code>node:test</code> and Playwright</h3>
 
@@ -776,7 +811,7 @@ worker: { format: "es" },   <span class="c">// build the worker as a modern modu
   <tr><td>Run with</td><td><code>npm test</code></td><td><code>npm run test:browser</code></td></tr>
   <tr><td>Question</td><td>Does the model, simulated by Rumoca, give the right physics?</td><td>Does the page, in a real browser, show the right answer?</td></tr>
   <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, the <code>.mo</code> file</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
-  <tr><td>Speed (today)</td><td>About 1 second</td><td>About 10 seconds</td></tr>
+  <tr><td>Speed (today)</td><td>About 1 second</td><td>About 20 seconds</td></tr>
 </table>
 
 <p><strong>What both tests check against.</strong> A test that only checked "the simulation returned
@@ -813,7 +848,7 @@ without guessing how long it takes.</p>
 Firefox you browse with.</p>
 
 <!-- ============================================================ -->
-<h2 id="dev-vs-build">6. Development mode versus the production build</h2>
+<h2 id="dev-vs-build">6. Development, building and publishing</h2>
 
 <table>
   <tr><th></th><th><code>npm run dev</code></th><th><code>npm run build</code> (then <code>npm run preview</code>)</th></tr>
@@ -826,13 +861,36 @@ Firefox you browse with.</p>
 
 <p>Here's an example of what the build writes, from one build in November 2026. The names and sizes
 change whenever the code does.</p>
-<pre><code>dist/index.html                                     0.32 kB
-dist/assets/rumoca.worker-Ca6SZ_wo.js              11.89 kB   <span class="c">// the worker, plus Rumoca's glue</span>
+<pre><code>dist/index.html                                     0.32 kB   <span class="c">// the demo page</span>
+dist/docs/architecture.html                        53.09 kB   <span class="c">// this guide</span>
+dist/assets/rumoca.worker-DZuz0e7O.js              11.91 kB   <span class="c">// the worker, plus Rumoca's glue</span>
 dist/assets/rumoca_bind_wasm_bg-2rEil1bE.wasm  38,035.16 kB   <span class="c">// the simulator</span>
-dist/assets/index-DLjwCBZd.js                     223.57 kB   <span class="c">// the page: React, App, simulation.js, the model text</span></code></pre>
-<p>The random-looking parts of the names, like <code>Ca6SZ_wo</code>, are fingerprints of each
+dist/assets/main-C6-VzTUO.js                      223.59 kB   <span class="c">// the demo: React, App, simulation.js, the model text</span></code></pre>
+<p>The random-looking parts of the names, like <code>DZuz0e7O</code>, are fingerprints of each
 file's contents. When a file changes its name changes, so browsers never use an out-of-date cached
 copy.</p>
+
+<h3 id="publishing">Publishing: GitHub Actions and GitHub Pages</h3>
+
+<p><strong>GitHub Pages</strong> is GitHub's free hosting for static websites: sites made only of
+files, with no program running on a server. This site qualifies, because everything, including the
+simulator, runs in the visitor's browser. It's published at
+<a href="https://dougdew64.github.io/robot-risk-lab/">dougdew64.github.io/robot-risk-lab</a>.</p>
+
+<p><strong>GitHub Actions</strong> runs jobs on GitHub's own computers when something happens in the
+repository. The instructions live in <code>.github/workflows/pages.yml</code>, written in YAML, a
+plain-text settings format. On every push to <code>main</code>, a fresh Linux machine:</p>
+<ol>
+  <li>checks out the code and installs Node.js 22;</li>
+  <li>runs <code>npm ci</code> (like <code>npm install</code>, but it installs exactly what
+  <code>package-lock.json</code> lists and never changes it);</li>
+  <li>runs <code>npm test</code>, installs Playwright's browsers, and runs
+  <code>npm run test:browser</code>;</li>
+  <li>runs <code>npm run build</code>; and</li>
+  <li>uploads <code>dist/</code> to GitHub Pages.</li>
+</ol>
+<p>If any step fails, the later steps don't run, so a broken site is never published; the previous
+version stays up. You can watch runs in the repository's <strong>Actions</strong> tab on GitHub.</p>
 
 <!-- ============================================================ -->
 <h2 id="glossary">7. Glossary</h2>
@@ -846,6 +904,10 @@ copy.</p>
   fast <code>x</code> is changing.</dd>
   <dt>Event (Modelica)</dt><dd>A moment when a model's behaviour switches suddenly, such as the robot
   starting to brake.</dd>
+  <dt>GitHub Actions</dt><dd>GitHub's service for running jobs, such as tests and builds, on its
+  own machines when you push code.</dd>
+  <dt>GitHub Pages</dt><dd>GitHub's free hosting for static websites. It hosts this project's demo and
+  guide.</dd>
   <dt>Glue code</dt><dd>JavaScript, generated alongside a <code>.wasm</code> file, that loads it and
   makes its functions callable from JavaScript.</dd>
   <dt>JSON</dt><dd>A text format for data: <code>{"m": 1400}</code>.</dd>
@@ -859,6 +921,7 @@ copy.</p>
   <dt>Parameter (Modelica)</dt><dd>A value fixed for the whole run, such as mass.</dd>
   <dt>Promise</dt><dd>An object standing for a value that will arrive later. <code>await</code>
   waits for it.</dd>
+  <dt>Static site</dt><dd>A website made only of files, with no program running on the server.</dd>
   <dt>State (React)</dt><dd>Data that, when changed with its setter, makes React redraw.</dd>
   <dt>Type checker</dt><dd>A tool (<code>tsc</code>) that reads TypeScript's types and reports
   mismatches without running the code.</dd>
