@@ -5,9 +5,10 @@ document records how the project will establish and report how far a model's res
 trusted, following NASA-STD-7009B and the other precedents in
 [design question 4](design-questions.md#4-trust-and-model-credibility).
 
-**Status.** Stage 1 of 4 is done: the standard has been read, and its definitions are recorded as
-data in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json). Stages 2 to
-4 (the dossier, context-of-use thresholds and disclosure, spot checks) are to come.
+**Status.** Stages 1 and 2 of 4 are done. The standard has been read, and its definitions are
+recorded as data in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json).
+Robot models can have a dossier carrying their capability assessment ([below](#the-dossier)). Stages 3
+and 4 (context-of-use thresholds and disclosure; spot checks) are to come.
 
 ## What NASA-STD-7009B says
 
@@ -91,6 +92,51 @@ point. A failure means the vendor revises the model.
 **Thresholds belong to the user of the results**, as the standard says. In this project they will
 be set for each *context of use* (such as screening or pricing) in a file the insurer owns, in the
 spirit of question 3. Any thresholds the project ships as examples will be marked as examples.
+
+## The dossier
+
+A robot vendor supplies a **dossier** with each robot model, after Euro NCAP's virtual-testing
+dossier and UL 4600's safety case: claims, backed by evidence. It is a JSON file in the Modelica
+package's `Resources` folder (the Modelica convention for files that aren't Modelica), so it
+travels with the package: for example
+[`src/models/ExampleRobots/Resources/Dossiers/TwoLayerAMR.json`](../src/models/ExampleRobots/Resources/Dossiers/TwoLayerAMR.json).
+
+| Part | What it says |
+|---|---|
+| `model`, `modelVersion` | Which model, and which version of its package, it describes |
+| `software` | The robot software whose behaviour the model represents. For a robot driven by a compiled controller, the controller's version |
+| `intendedUse`, `assumptions`, `limitations` | What the model is for, and where it stops being trustworthy |
+| `domain.verified`, `domain.validated` | Parameter ranges covered by verification evidence, and ranges compared with measurements on the real robot. Results assessments will use them to judge whether a study is within the model's domain |
+| `evidence` | Each piece of evidence: tests, comparisons with physical tests, reviews, process records |
+| `capabilityAssessment` | NASA-STD-7009B's five capability factors, each with a level from 0 to 4, the evidence it cites, and a rationale; who assessed it, and whether independently |
+
+[`src/credibility.js`](../src/credibility.js) checks every dossier
+([`tests/credibility.test.mjs`](../tests/credibility.test.mjs)):
+
+- it describes a robot in the library, at its current package version, and, for a robot driven by a
+  controller, the controller's current version, so an update to either can't silently leave an old
+  assessment in place;
+- every capability factor has a whole-number level from 0 to 4, and nothing else is assessed;
+- a level above 0 cites evidence, and the evidence exists;
+- Development Technical Review at level 3 or 4 cites an independent review, as the standard's
+  definitions require.
+
+A robot without a dossier has no capability assessment: every factor is at level 0, insufficient
+evidence.
+
+**The example dossier** is for `ExampleRobots.TwoLayerAMR`. It is honest about an example model with
+no real robot behind it:
+
+| Factor | Level | Why |
+|---|---|---|
+| Data Pedigree | 0 | The parameter values are illustrative, not traceable to any robot |
+| Verification | 2 | Documented, automated tests check every component and coupling against hand calculations |
+| Validation | 1 | The intended use and conceptual model are stated; there's no real robot to compare with |
+| Development Technical Review | 0 | Not peer reviewed |
+| Development Process/Product Management | 1 | Version control and continuous testing, but an informal process |
+
+Levels this low are correct for an example. A real robot's dossier would raise Data Pedigree and
+Validation with measurements on the robot, and Development Technical Review with independent review.
 
 ## Also from the standard
 

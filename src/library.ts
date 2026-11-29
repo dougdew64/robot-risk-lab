@@ -18,3 +18,8 @@ export const LIBRARY: Record<string, string> = Object.fromEntries(
 
 /** The robots and scenarios in the library, discovered from the models. */
 export const CATALOG = discoverCatalog(LIBRARY);
+
+/** Every model dossier: the JSON files in a package's Resources/Dossiers folder (see src/credibility.js). */
+export const DOSSIERS = Object.values(
+  import.meta.glob<unknown>("./models/*/Resources/Dossiers/*.json", { import: "default", eager: true }),
+);

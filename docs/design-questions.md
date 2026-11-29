@@ -237,8 +237,10 @@ A vendor's model of its own robot may be optimistic.
 
 **Status: being implemented, in four stages.** Stage 1 is done: NASA-STD-7009B has been read, and
 its definitions are recorded in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json).
-[`credibility.md`](credibility.md) explains them and how they map onto this project. Stages 2 to 4
-(the dossier; context-of-use thresholds and disclosure; spot checks) are to come.
+Stage 2 is done: robot models can have a dossier with their capability assessment, checked by
+[`src/credibility.js`](../src/credibility.js), with an example for `TwoLayerAMR`.
+[`credibility.md`](credibility.md) explains both. Stages 3 and 4 (context-of-use thresholds and
+disclosure; spot checks) are to come.
 
 **Today.** Nothing beyond the project's own tests, which check that the simulation is computed
 correctly, not that a model matches a real robot.

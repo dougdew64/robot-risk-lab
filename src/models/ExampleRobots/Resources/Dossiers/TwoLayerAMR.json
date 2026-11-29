@@ -1,0 +1,104 @@
+{
+  "comment": "A model dossier, after Euro NCAP's virtual-testing dossier and UL 4600's safety case (claims backed by evidence), carrying the model's capability assessment under NASA-STD-7009B. See docs/credibility.md.",
+  "dossierFormat": "0.1.0",
+  "example": true,
+  "exampleNote": "This dossier describes an example model honestly. No real robot corresponds to it, so nothing about it has been validated against a real robot, and its capability levels are low for that reason.",
+  "model": "ExampleRobots.TwoLayerAMR",
+  "modelVersion": "0.1.0",
+  "software": {
+    "comment": "The robot software whose behaviour the model represents. For a robot driven by a compiled controller, this is the controller's version.",
+    "name": "Example two-layer navigation and safety logic (written in Modelica)",
+    "version": "0.1.0"
+  },
+  "vendor": "robot-risk-lab examples",
+  "date": "2026-11-29",
+  "intendedUse": "Demonstrating how a mobile robot with navigation and a separate safety layer can be studied in scenarios where a person is in, or steps into, its straight-line path. Not for any decision about a real robot.",
+  "assumptions": [
+    "The robot moves along a straight line; there is no steering or two-dimensional motion.",
+    "The safety layer senses any obstacle inside its protective field perfectly.",
+    "Navigation reacts instantly; its perception fault is all-or-nothing.",
+    "Braking deceleration is constant once applied."
+  ],
+  "limitations": [
+    "Parameter values are illustrative, not measured on any robot.",
+    "Contact properties (bumper stiffness and contact area) are placeholders."
+  ],
+  "domain": {
+    "comment": "Ranges of the robot's parameters. verified: covered by the model's verification evidence. validated: compared favorably with measurements on the real robot (none, for this example).",
+    "verified": {
+      "robot.speedLimit": { "lowerLimit": 1.5, "upperLimit": 2.0 },
+      "robot.m": { "lowerLimit": 600, "upperLimit": 750 },
+      "robot.a_brake": { "lowerLimit": 1.8, "upperLimit": 2.2 },
+      "robot.protectiveField": { "lowerLimit": 0.8, "upperLimit": 0.8 },
+      "robot.navFault": { "lowerLimit": 0, "upperLimit": 1 }
+    },
+    "validated": {}
+  },
+  "evidence": [
+    {
+      "id": "V1",
+      "kind": "verification",
+      "title": "Closed-form verification tests",
+      "description": "Automated tests compare the model's stopping distances, stopping times, the moments each layer acts, and impact speeds with answers calculated by hand, for navigation working and failed, in both example scenarios, to stated tolerances (1 mm for distances, 5 ms for times).",
+      "reference": "tests/study.test.mjs",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "V2",
+      "kind": "verification",
+      "title": "Agreement with an independent implementation",
+      "description": "The same logic written in C and run as a co-simulation agrees with this model to within what its 10 ms sampling explains.",
+      "reference": "tests/cosim.test.mjs",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "C1",
+      "kind": "conceptual",
+      "title": "Intended use and conceptual model",
+      "description": "The problem, the two-layer architecture it represents (common practice for industrial mobile robots under ISO 3691-4 and ANSI/A3 R15.08), and its assumptions are written down.",
+      "reference": "docs/autonomy.md",
+      "date": "2026-11-29"
+    },
+    {
+      "id": "M1",
+      "kind": "process",
+      "title": "Version control and continuous testing",
+      "description": "Every change is recorded in git and tested automatically before publication. Requirements and roles are documented informally, in the design questions.",
+      "reference": ".github/workflows/pages.yml",
+      "date": "2026-11-29"
+    }
+  ],
+  "capabilityAssessment": {
+    "standard": "NASA-STD-7009B",
+    "assessedBy": "robot-risk-lab examples (self-assessment)",
+    "independent": false,
+    "date": "2026-11-29",
+    "factors": {
+      "dataPedigree": {
+        "level": 0,
+        "evidence": [],
+        "rationale": "The parameter values are illustrative. They aren't traceable to any real robot, so there is insufficient evidence for level 1."
+      },
+      "verification": {
+        "level": 2,
+        "evidence": ["V1", "V2"],
+        "rationale": "Documented, automated tests evaluate every component (navigation, safety layer, braking) and their couplings with the scenarios, against hand-calculated answers to stated tolerances, and all pass. Level 3 would need rigorous practices and error estimation across the end-to-end model."
+      },
+      "validation": {
+        "level": 1,
+        "evidence": ["C1"],
+        "rationale": "The intended use and conceptual model are clearly stated. There is no real system to compare with, so level 2 isn't possible."
+      },
+      "developmentReview": {
+        "level": 0,
+        "evidence": [],
+        "rationale": "The model hasn't been peer reviewed."
+      },
+      "developmentManagement": {
+        "level": 1,
+        "evidence": ["M1"],
+        "rationale": "Changes are under version control and continuously tested, but the process, roles and requirements are documented only informally. Level 2 needs them formally documented and approved."
+      }
+    }
+  }
+}

@@ -40,3 +40,30 @@ export async function readController(name) {
   const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "controller.wasm")));
   return { manifest, controller: instance.exports };
 }
+
+/**
+ * Every model dossier: the JSON files in a package's Resources/Dossiers folder
+ * (see src/credibility.js).
+ *
+ * @returns {any[]}
+ */
+export function readDossiers() {
+  const models = join(root, "models");
+  const dossiers = [];
+  for (const pkg of readdirSync(models)) {
+    const dir = join(models, pkg, "Resources", "Dossiers");
+    let names = [];
+    try {
+      names = readdirSync(dir);
+    } catch {
+      continue;
+    }
+    for (const name of names.filter((n) => n.endsWith(".json"))) dossiers.push(JSON.parse(readFileSync(join(dir, name), "utf8")));
+  }
+  return dossiers;
+}
+
+/** NASA-STD-7009B's credibility factors and criticality matrix. */
+export function readStandard() {
+  return JSON.parse(readFileSync(join(root, "credibility", "nasa-std-7009b.json"), "utf8"));
+}
