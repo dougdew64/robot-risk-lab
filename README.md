@@ -1,17 +1,22 @@
 # Robot risk lab
 
-**Physics-based risk analysis for robot insurance.**
+**Physics-based risk analysis for autonomous robots, for insurance.**
 
 - **[▶ Try the live demo](https://dougdew64.github.io/robot-risk-lab/)**: put a robot into a
   scenario and simulate it in your browser. Nothing to install.
 - **[How it works](https://dougdew64.github.io/robot-risk-lab/docs/architecture.html)**: a guided
   tour of the project and the technologies it uses.
 
+Robots are gaining autonomy: warehouse robots, delivery robots and mobile manipulators
+increasingly decide for themselves how to move, when to slow down and when to stop. This project is
+motivated by the new challenges that autonomy brings to analyzing a robot's risks.
+
 Insurers price a policy from two estimates: how often losses happen and how severe each one is.
-For robots — warehouse mobile robots, collaborative arms, delivery robots — there is little claims
-history to estimate either from. This project explores the half that physics can supply: given a
-robot's specifications and operating limits, simulate what happens when something goes wrong, and
-turn that into evidence an underwriter can use.
+Autonomous robots are new enough that there is little claims history to estimate either from. And
+autonomy changes the risk itself: how often accidents happen comes to depend on the robot's own
+decisions, made by software. This project simulates autonomous robots in situations where something
+goes wrong, given their specifications and operating limits, and turns the results into evidence an
+underwriter can use.
 
 It runs [Rumoca](https://github.com/CogniPilot/rumoca), an open-source Modelica compiler and
 simulator written in Rust, **in the browser** through its published WebAssembly package

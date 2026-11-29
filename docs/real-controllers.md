@@ -1,7 +1,9 @@
 # Real robot controllers
 
-The example robots in this project are written entirely in Modelica, including their
-decision-making. Real robots aren't like that. This document describes how the project will
+An autonomous robot's decisions are made by its controller software, so analyzing its risk means
+analyzing that software's behaviour ([`autonomy.md`](autonomy.md)). The example robots in this
+project are written entirely in Modelica, including their decision-making. Real robots aren't like
+that. This document describes how the project will
 simulate robots running their **real controller software**, what has been decided, and what is still
 to be tried.
 

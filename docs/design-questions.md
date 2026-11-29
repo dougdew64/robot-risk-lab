@@ -1,7 +1,8 @@
 # Design questions
 
-Robot models (contributed by robot vendors) and scenario models (contributed by insurers, as a
-risk-analysis test suite) are separate but combined for simulation. That raises six questions. This
+This project is motivated by the new challenges of analyzing risk when robots are autonomous
+([`autonomy.md`](autonomy.md)). Robot models (contributed by robot vendors) and scenario models
+(contributed by insurers, as a risk-analysis test suite) are separate but combined for simulation. That raises six questions. This
 file records, for each one, what the project does today, which precedents to learn from, and what is
 still open. Decisions marked **provisional** were made to get the first steps working and are
 expected to change. The project's focus on autonomy ([`autonomy.md`](autonomy.md)) bears on every

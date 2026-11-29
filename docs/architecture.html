@@ -77,8 +77,8 @@
 <main>
 
 <h1>Robot risk lab: how it works</h1>
-<p class="lede">A guided tour of this project. It explains each technology the project uses, using this project's own code as
-the example.</p>
+<p class="lede">A guided tour of a project about the new risks that come with autonomous robots. It
+explains each technology the project uses, using this project's own code as the example.</p>
 <p><a href="../index.html">Try the live demo</a> ·
 <a href="https://github.com/dougdew64/robot-risk-lab">Source code on GitHub</a></p>
 
@@ -124,11 +124,18 @@ the example.</p>
 <!-- ============================================================ -->
 <h2 id="what">1. What the project does</h2>
 
-<p>An insurer pricing a policy for robots (warehouse robots, collaborative arms, delivery robots)
-needs to estimate how often accidents happen and how bad each one is. Robots are new enough that
-there are few past claims to learn from. This project estimates the second half, how bad, from
-physics. It simulates robots in situations where something goes wrong and measures what
-happens.</p>
+<p>Robots are gaining <strong>autonomy</strong>. Warehouse robots, delivery robots and mobile
+manipulators increasingly decide for themselves how to move, when to slow down and when to stop. That
+is what motivates this project.</p>
+
+<p>An insurer pricing a policy for an autonomous robot needs to estimate how often accidents happen
+and how bad each one is. Autonomous robots are new enough that there are few past claims to learn
+from. And autonomy changes the risk itself. How bad an accident is remains mostly physics, but how
+often accidents happen comes to depend on the robot's own decisions, made by software that changes
+with updates and is shared across whole fleets. This project simulates autonomous robots in
+situations where something goes wrong: physics to measure how bad the outcome is, and many varied
+scenarios to probe how the robot's decisions hold up.
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/autonomy.md"><code>docs/autonomy.md</code></a> explains these new challenges in full.</p>
 
 <p>The project is planned to grow into three kinds of pieces:</p>
 <ul>
@@ -149,11 +156,6 @@ insurance product. The project learns from precedents such as IIHS, the insurer-
 crash-tests cars. The open design questions are tracked in
 <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/design-questions.md"><code>docs/design-questions.md</code></a>.</p>
 
-<p>The project focuses on <strong>autonomous</strong> robots. Autonomy adds a new dimension to risk:
-how often accidents happen comes to depend on the robot's own decisions, made by software that
-changes with updates and is shared across whole fleets.
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/autonomy.md"><code>docs/autonomy.md</code></a> discusses this in full.</p>
-
 <p><strong>Today</strong> the split works, with two examples of each, one of them a robot with
 navigation plus a separate safety layer (<a href="#two-layer">section 5.7</a>). A robot and a
 scenario are combined into a <em>study</em>, and the page runs it once with values you choose.
@@ -163,6 +165,10 @@ introduce Modelica, because it's small enough to understand completely, then sho
 physics is split into a robot and a scenario (<a href="#split">section 5.7</a>).</p>
 
 <h3>The worked example: an emergency stop</h3>
+
+<p>It starts with no autonomy at all, deliberately: the simplest possible robot, as a baseline,
+before the decision-making that makes autonomous robots interesting
+(<a href="#two-layer">section 5.7</a>).</p>
 
 <p>A warehouse robot is driving along at 2 m/s. Its sensors spot a person 1 metre ahead. It takes the
 robot 0.3 seconds to react, and then it brakes as hard as it can. Does it stop in time? If not, how

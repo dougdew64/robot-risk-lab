@@ -2,7 +2,7 @@
   "name": "robot-risk-lab",
   "private": true,
   "version": "0.0.1",
-  "description": "Physics-based risk analysis for robot insurance, running the Rumoca Modelica compiler in the browser.",
+  "description": "Physics-based risk analysis for autonomous robots, for insurance, running the Rumoca Modelica compiler in the browser.",
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {

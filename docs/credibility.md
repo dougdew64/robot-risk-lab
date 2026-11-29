@@ -1,6 +1,7 @@
 # Model credibility
 
-A vendor's model of its own robot may be optimistic, and an insurer is asked to rely on it. This
+A vendor's model of its own autonomous robot may be optimistic, and with little claims history to
+check it against, an insurer is asked to rely on it. This
 document records how the project will establish and report how far a model's results can be
 trusted, following NASA-STD-7009B and the other precedents in
 [design question 4](design-questions.md#4-trust-and-model-credibility).
@@ -60,10 +61,10 @@ negligible, to V, catastrophic; for people, V means permanent disability or deat
 information). A matrix colours each combination green, yellow or red. Red cases are clear candidates
 for following the standard completely. This is the same idea as ASME V&V 40's *model risk*.
 
-## What it means for robot insurance
+## What it means for insuring autonomous robots
 
 **Criticality is high.** The decisions concern injury to people: consequence IV (severe injury) or V
-(permanent disability or death). And for robots with little claims history, the model's influence is
+(permanent disability or death). And for autonomous robots, with little claims history, the model's influence is
 high: 4 (significant) or 5 (controlling). On NASA's matrix, pricing a policy from these models is
 squarely **red**. A quick screening use, where the model's results are checked against other
 information before anything is decided, has lower influence, and may fall in yellow.

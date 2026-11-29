@@ -285,11 +285,12 @@ export default function App() {
     <main style={{ fontFamily: "system-ui, sans-serif", maxWidth: 640, margin: "2rem auto", padding: "0 1rem", lineHeight: 1.5 }}>
       <h1>Robot risk lab</h1>
       <p>
-        Physics-based risk analysis for robot insurance. Robots are new enough that there are few past insurance
-        claims to learn from, so this project simulates what happens when something goes wrong. Robot models,
-        written by robot makers, are placed into scenario models, written by insurers as a test suite, and
-        simulated together. The focus is autonomy: robots that make their own decisions, with a
-        safety layer to catch the decisions that go wrong.
+        Physics-based risk analysis for autonomous robots, for insurance. Autonomous robots are new enough that
+        there are few past insurance claims to learn from, and autonomy changes the risk itself: how often
+        accidents happen comes to depend on the robot's own decisions. So this project simulates what happens when
+        something goes wrong. Robot models, written by robot makers, are placed into scenario models, written by
+        insurers as a test suite, and simulated together, including robots whose navigation decides how to move,
+        with a safety layer to catch the decisions that go wrong.
       </p>
       <p>
         <a href="./docs/architecture.html">How it works: a guided tour</a> ·{" "}
