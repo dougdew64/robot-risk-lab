@@ -1,0 +1,385 @@
+{
+  "comment": "Spot-check comparisons. evidence is the item to add to the model's dossier.",
+  "protocol": "ExampleInsurer.spotchecks 0.1.0",
+  "predictions": "src/plans/spotchecks/ExampleStudy.grid/predictions.json",
+  "physical": "src/plans/spotchecks/ExampleStudy.grid/physical.synthetic.json",
+  "synthetic": true,
+  "points": [
+    {
+      "run": 7,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 0.75,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 1.8
+      },
+      "pass": true,
+      "kpis": {
+        "stoppingDistance": {
+          "predicted": 2.1894444444445273,
+          "measured": 2.213662946073576,
+          "difference": 0.024218501629048816,
+          "pass": true
+        },
+        "stoppingTime": {
+          "predicted": 1.8777777777777525,
+          "measured": 1.897462853485559,
+          "difference": 0.019685075707806643,
+          "pass": true
+        },
+        "contactSpeed": {
+          "predicted": 0,
+          "measured": 0,
+          "difference": 0,
+          "pass": true
+        },
+        "closestApproach": {
+          "predicted": 0.06055555555547265,
+          "measured": 0.03846560253580431,
+          "difference": -0.02208995301966834,
+          "pass": true
+        },
+        "outcome": {
+          "predicted": "avoided",
+          "measured": "avoided",
+          "pass": true
+        }
+      }
+    },
+    {
+      "run": 23,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 1.25,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      },
+      "pass": true,
+      "kpis": {
+        "stoppingDistance": {
+          "predicted": 2.3174670002107645,
+          "measured": 2.329404117553755,
+          "difference": 0.011937117342990522,
+          "pass": true
+        },
+        "stoppingTime": {
+          "predicted": 1.9207845433478845,
+          "measured": 1.9453290952610207,
+          "difference": 0.024544551913136203,
+          "pass": true
+        },
+        "contactSpeed": {
+          "predicted": 0,
+          "measured": 0,
+          "difference": 0,
+          "pass": true
+        },
+        "closestApproach": {
+          "predicted": 0.43253299978923554,
+          "measured": 0.41451657429372246,
+          "difference": -0.018016425495513078,
+          "pass": true
+        },
+        "outcome": {
+          "predicted": "avoided",
+          "measured": "avoided",
+          "pass": true
+        }
+      }
+    },
+    {
+      "run": 26,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 1.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 600,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2
+      },
+      "pass": true,
+      "kpis": {
+        "stoppingDistance": {
+          "predicted": 2.456097722286534,
+          "measured": 2.4571460698262397,
+          "difference": 0.0010483475397058406,
+          "pass": true
+        },
+        "stoppingTime": {
+          "predicted": 2.0890227771354133,
+          "measured": 2.1148822789797137,
+          "difference": 0.025859501844300414,
+          "pass": true
+        },
+        "contactSpeed": {
+          "predicted": 0,
+          "measured": 0.010850452503386312,
+          "difference": 0.010850452503386312,
+          "pass": true
+        },
+        "closestApproach": {
+          "predicted": 0.5439022777134661,
+          "measured": 0.5387514139593051,
+          "difference": -0.005150863754160961,
+          "pass": true
+        },
+        "outcome": {
+          "predicted": "avoided",
+          "measured": "avoided",
+          "pass": true
+        }
+      }
+    },
+    {
+      "run": 52,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 2.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 600,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      },
+      "pass": true,
+      "kpis": {
+        "stoppingDistance": {
+          "predicted": 3.000406114865445,
+          "measured": 2.9989310528196254,
+          "difference": -0.0014750620458197083,
+          "pass": true
+        },
+        "stoppingTime": {
+          "predicted": 3.0232205094941147,
+          "measured": 3.0241596885941453,
+          "difference": 0.0009391791000306071,
+          "pass": true
+        },
+        "contactSpeed": {
+          "predicted": 0,
+          "measured": 0.0067224882685838275,
+          "difference": 0.0067224882685838275,
+          "pass": true
+        },
+        "closestApproach": {
+          "predicted": 0.9995938851345549,
+          "measured": 0.990423298975641,
+          "difference": -0.009170586158913974,
+          "pass": true
+        },
+        "outcome": {
+          "predicted": "avoided",
+          "measured": "avoided",
+          "pass": true
+        }
+      }
+    },
+    {
+      "run": 53,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 2.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      },
+      "pass": true,
+      "kpis": {
+        "stoppingDistance": {
+          "predicted": 3.000406114865445,
+          "measured": 3.0151605102314245,
+          "difference": 0.014754395365979445,
+          "pass": true
+        },
+        "stoppingTime": {
+          "predicted": 3.0232205094941147,
+          "measured": 3.035534348421364,
+          "difference": 0.012313838927249243,
+          "pass": true
+        },
+        "contactSpeed": {
+          "predicted": 0,
+          "measured": 0.03632613246616819,
+          "difference": 0.03632613246616819,
+          "pass": true
+        },
+        "closestApproach": {
+          "predicted": 0.9995938851345549,
+          "measured": 0.9957321648979777,
+          "difference": -0.0038617202365772707,
+          "pass": true
+        },
+        "outcome": {
+          "predicted": "avoided",
+          "measured": "avoided",
+          "pass": true
+        }
+      }
+    }
+  ],
+  "evidence": {
+    "id": "S-ExampleInsurer.spotchecks-2026-11-29",
+    "kind": "validation-test",
+    "title": "Spot checks against SYNTHETIC physical tests (src/plans/ExampleStudy.grid.json)",
+    "description": "5 runs selected at random by ExampleInsurer.spotchecks 0.1.0, after the predictions were submitted, and compared within its tolerances: 5 passed, 0 failed. The test data is synthetic: no real robot was tested.",
+    "synthetic": true,
+    "result": "pass",
+    "date": "2026-11-29",
+    "validationPoints": [
+      {
+        "run": 7,
+        "parameters": {
+          "stepOutTime": 1,
+          "stepOutGap": 0.75,
+          "endWhenRobotStops": 1,
+          "robot.speedLimit": 1.5,
+          "robot.m": 750,
+          "robot.bumperStiffness": 50000,
+          "robot.contactArea": 0.01,
+          "robot.navRange": 8,
+          "robot.standoff": 1,
+          "robot.a_nav": 0.5,
+          "robot.a_navMax": 1,
+          "robot.navFault": 0,
+          "robot.protectiveField": 0.8,
+          "robot.t_react": 0.1,
+          "robot.a_brake": 1.8
+        },
+        "pass": true
+      },
+      {
+        "run": 23,
+        "parameters": {
+          "stepOutTime": 1,
+          "stepOutGap": 1.25,
+          "endWhenRobotStops": 1,
+          "robot.speedLimit": 1.5,
+          "robot.m": 750,
+          "robot.bumperStiffness": 50000,
+          "robot.contactArea": 0.01,
+          "robot.navRange": 8,
+          "robot.standoff": 1,
+          "robot.a_nav": 0.5,
+          "robot.a_navMax": 1,
+          "robot.navFault": 0,
+          "robot.protectiveField": 0.8,
+          "robot.t_react": 0.1,
+          "robot.a_brake": 2.2
+        },
+        "pass": true
+      },
+      {
+        "run": 26,
+        "parameters": {
+          "stepOutTime": 1,
+          "stepOutGap": 1.5,
+          "endWhenRobotStops": 1,
+          "robot.speedLimit": 1.5,
+          "robot.m": 600,
+          "robot.bumperStiffness": 50000,
+          "robot.contactArea": 0.01,
+          "robot.navRange": 8,
+          "robot.standoff": 1,
+          "robot.a_nav": 0.5,
+          "robot.a_navMax": 1,
+          "robot.navFault": 0,
+          "robot.protectiveField": 0.8,
+          "robot.t_react": 0.1,
+          "robot.a_brake": 2
+        },
+        "pass": true
+      },
+      {
+        "run": 52,
+        "parameters": {
+          "stepOutTime": 1,
+          "stepOutGap": 2.5,
+          "endWhenRobotStops": 1,
+          "robot.speedLimit": 1.5,
+          "robot.m": 600,
+          "robot.bumperStiffness": 50000,
+          "robot.contactArea": 0.01,
+          "robot.navRange": 8,
+          "robot.standoff": 1,
+          "robot.a_nav": 0.5,
+          "robot.a_navMax": 1,
+          "robot.navFault": 0,
+          "robot.protectiveField": 0.8,
+          "robot.t_react": 0.1,
+          "robot.a_brake": 2.2
+        },
+        "pass": true
+      },
+      {
+        "run": 53,
+        "parameters": {
+          "stepOutTime": 1,
+          "stepOutGap": 2.5,
+          "endWhenRobotStops": 1,
+          "robot.speedLimit": 1.5,
+          "robot.m": 750,
+          "robot.bumperStiffness": 50000,
+          "robot.contactArea": 0.01,
+          "robot.navRange": 8,
+          "robot.standoff": 1,
+          "robot.a_nav": 0.5,
+          "robot.a_navMax": 1,
+          "robot.navFault": 0,
+          "robot.protectiveField": 0.8,
+          "robot.t_react": 0.1,
+          "robot.a_brake": 2.2
+        },
+        "pass": true
+      }
+    ]
+  }
+}

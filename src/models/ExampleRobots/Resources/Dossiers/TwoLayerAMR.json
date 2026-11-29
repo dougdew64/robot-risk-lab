@@ -26,11 +26,26 @@
   "domain": {
     "comment": "Ranges of the robot's parameters. verified: covered by the model's verification evidence. validated: compared favorably with measurements on the real robot (none, for this example).",
     "verified": {
-      "robot.speedLimit": { "lowerLimit": 1.5, "upperLimit": 2.0 },
-      "robot.m": { "lowerLimit": 600, "upperLimit": 750 },
-      "robot.a_brake": { "lowerLimit": 1.8, "upperLimit": 2.2 },
-      "robot.protectiveField": { "lowerLimit": 0.8, "upperLimit": 0.8 },
-      "robot.navFault": { "lowerLimit": 0, "upperLimit": 1 }
+      "robot.speedLimit": {
+        "lowerLimit": 1.5,
+        "upperLimit": 2.0
+      },
+      "robot.m": {
+        "lowerLimit": 600,
+        "upperLimit": 750
+      },
+      "robot.a_brake": {
+        "lowerLimit": 1.8,
+        "upperLimit": 2.2
+      },
+      "robot.protectiveField": {
+        "lowerLimit": 0.8,
+        "upperLimit": 0.8
+      },
+      "robot.navFault": {
+        "lowerLimit": 0,
+        "upperLimit": 1
+      }
     },
     "validated": {}
   },
@@ -66,6 +81,123 @@
       "description": "Every change is recorded in git and tested automatically before publication. Requirements and roles are documented informally, in the design questions.",
       "reference": ".github/workflows/pages.yml",
       "date": "2026-11-29"
+    },
+    {
+      "id": "S-ExampleInsurer.spotchecks-2026-11-29",
+      "kind": "validation-test",
+      "title": "Spot checks against SYNTHETIC physical tests (src/plans/ExampleStudy.grid.json)",
+      "description": "5 runs selected at random by ExampleInsurer.spotchecks 0.1.0, after the predictions were submitted, and compared within its tolerances: 5 passed, 0 failed. The test data is synthetic: no real robot was tested.",
+      "synthetic": true,
+      "result": "pass",
+      "date": "2026-11-29",
+      "validationPoints": [
+        {
+          "run": 7,
+          "parameters": {
+            "stepOutTime": 1,
+            "stepOutGap": 0.75,
+            "endWhenRobotStops": 1,
+            "robot.speedLimit": 1.5,
+            "robot.m": 750,
+            "robot.bumperStiffness": 50000,
+            "robot.contactArea": 0.01,
+            "robot.navRange": 8,
+            "robot.standoff": 1,
+            "robot.a_nav": 0.5,
+            "robot.a_navMax": 1,
+            "robot.navFault": 0,
+            "robot.protectiveField": 0.8,
+            "robot.t_react": 0.1,
+            "robot.a_brake": 1.8
+          },
+          "pass": true
+        },
+        {
+          "run": 23,
+          "parameters": {
+            "stepOutTime": 1,
+            "stepOutGap": 1.25,
+            "endWhenRobotStops": 1,
+            "robot.speedLimit": 1.5,
+            "robot.m": 750,
+            "robot.bumperStiffness": 50000,
+            "robot.contactArea": 0.01,
+            "robot.navRange": 8,
+            "robot.standoff": 1,
+            "robot.a_nav": 0.5,
+            "robot.a_navMax": 1,
+            "robot.navFault": 0,
+            "robot.protectiveField": 0.8,
+            "robot.t_react": 0.1,
+            "robot.a_brake": 2.2
+          },
+          "pass": true
+        },
+        {
+          "run": 26,
+          "parameters": {
+            "stepOutTime": 1,
+            "stepOutGap": 1.5,
+            "endWhenRobotStops": 1,
+            "robot.speedLimit": 1.5,
+            "robot.m": 600,
+            "robot.bumperStiffness": 50000,
+            "robot.contactArea": 0.01,
+            "robot.navRange": 8,
+            "robot.standoff": 1,
+            "robot.a_nav": 0.5,
+            "robot.a_navMax": 1,
+            "robot.navFault": 0,
+            "robot.protectiveField": 0.8,
+            "robot.t_react": 0.1,
+            "robot.a_brake": 2
+          },
+          "pass": true
+        },
+        {
+          "run": 52,
+          "parameters": {
+            "stepOutTime": 1,
+            "stepOutGap": 2.5,
+            "endWhenRobotStops": 1,
+            "robot.speedLimit": 1.5,
+            "robot.m": 600,
+            "robot.bumperStiffness": 50000,
+            "robot.contactArea": 0.01,
+            "robot.navRange": 8,
+            "robot.standoff": 1,
+            "robot.a_nav": 0.5,
+            "robot.a_navMax": 1,
+            "robot.navFault": 0,
+            "robot.protectiveField": 0.8,
+            "robot.t_react": 0.1,
+            "robot.a_brake": 2.2
+          },
+          "pass": true
+        },
+        {
+          "run": 53,
+          "parameters": {
+            "stepOutTime": 1,
+            "stepOutGap": 2.5,
+            "endWhenRobotStops": 1,
+            "robot.speedLimit": 1.5,
+            "robot.m": 750,
+            "robot.bumperStiffness": 50000,
+            "robot.contactArea": 0.01,
+            "robot.navRange": 8,
+            "robot.standoff": 1,
+            "robot.a_nav": 0.5,
+            "robot.a_navMax": 1,
+            "robot.navFault": 0,
+            "robot.protectiveField": 0.8,
+            "robot.t_react": 0.1,
+            "robot.a_brake": 2.2
+          },
+          "pass": true
+        }
+      ],
+      "reference": "src/plans/spotchecks/ExampleStudy.grid/comparison.json"
     }
   ],
   "capabilityAssessment": {
@@ -81,13 +213,19 @@
       },
       "verification": {
         "level": 2,
-        "evidence": ["V1", "V2"],
+        "evidence": [
+          "V1",
+          "V2"
+        ],
         "rationale": "Documented, automated tests evaluate every component (navigation, safety layer, braking) and their couplings with the scenarios, against hand-calculated answers to stated tolerances, and all pass. Level 3 would need rigorous practices and error estimation across the end-to-end model."
       },
       "validation": {
         "level": 1,
-        "evidence": ["C1"],
-        "rationale": "The intended use and conceptual model are clearly stated. There is no real system to compare with, so level 2 isn't possible."
+        "evidence": [
+          "C1",
+          "S-ExampleInsurer.spotchecks-2026-11-29"
+        ],
+        "rationale": "The intended use and conceptual model are clearly stated. Spot checks against synthetic test data demonstrate the validation workflow, but synthetic data isn't a comparison with a real system, so level 2 isn't possible."
       },
       "developmentReview": {
         "level": 0,
@@ -96,7 +234,9 @@
       },
       "developmentManagement": {
         "level": 1,
-        "evidence": ["M1"],
+        "evidence": [
+          "M1"
+        ],
         "rationale": "Changes are under version control and continuously tested, but the process, roles and requirements are documented only informally. Level 2 needs them formally documented and approved."
       }
     }

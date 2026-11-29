@@ -12,7 +12,8 @@
     "test": "node --test tests/*.test.mjs",
     "test:browser": "playwright test",
     "build:controllers": "sh src/controllers/ExampleTwoLayer/build.sh",
-    "sweep": "node scripts/sweep.mjs"
+    "sweep": "node scripts/sweep.mjs",
+    "spotcheck": "node scripts/spotcheck.mjs"
   },
   "dependencies": {
     "@cognipilot/rumoca": "0.10.4",

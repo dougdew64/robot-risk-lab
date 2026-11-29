@@ -235,13 +235,15 @@ sample typical ones, because autonomy tends to fail in rare situations.
 
 A vendor's model of its own robot may be optimistic.
 
-**Status: being implemented, in four stages.** Stage 1 is done: NASA-STD-7009B has been read, and
+**Status: implemented, in four stages.** Stage 1 is done: NASA-STD-7009B has been read, and
 its definitions are recorded in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json).
 Stage 2 is done: robot models can have a dossier with their capability assessment, checked by
 [`src/credibility.js`](../src/credibility.js), with an example for `TwoLayerAMR`. Stage 3 is done:
 an insurer's contexts of use set thresholds, study plans carry results assessments, and results
 come with a credibility report (levels against thresholds, gaps, placards, disclosure).
-[`credibility.md`](credibility.md) explains all three. Stage 4 (spot checks) is to come.
+Stage 4 is done: spot checks select runs at random from a committed seed, compare measurements with
+the vendor's predictions, and record the outcome as validation evidence, demonstrated with synthetic
+test data. [`credibility.md`](credibility.md) explains all four.
 
 **Today.** Nothing beyond the project's own tests, which check that the simulation is computed
 correctly, not that a model matches a real robot.
@@ -324,8 +326,8 @@ without revealing their internals. Checked: Rumoca 0.10.4 can't import FMUs (it 
 and standard FMUs carry native binaries that a browser can't load, which is why WebAssembly is
 the delivery format.
 
-**Decided on 2026-11-29.** Only the second item is implemented: the first is a future option, and
-the third depends on question 4's spot checks, which are deferred.
+**Decided on 2026-11-29.** The second and third items are implemented; the first is a future
+option.
 
 - **WebAssembly stays the default; vendor-hosted execution is a future option.** For vendors who
   won't let a binary leave their premises, a controller could run on the vendor's own server, modelled
@@ -339,7 +341,9 @@ the third depends on question 4's spot checks, which are deferred.
   interface (`reset`, `set_parameter`, `step`) without changing any result. See
   [`real-controllers.md`](real-controllers.md#fmi-30s-interface) for where it differs from a complete
   FMU.
-- **Test suites are public; the sample is private.** As IIHS and Euro NCAP publish their protocols,
+- **Test suites are public; the sample is private. Implemented** with the spot checks of question 4:
+  the protocol publishes a SHA-256 commitment to the selection seed, which is revealed only after the
+  vendor's predictions are submitted. As IIHS and Euro NCAP publish their protocols,
   scenarios and their distributions are public, so vendors know what they're tested against. As Euro
   NCAP picks its verification tests at random, the seed that selects spot checks (question 4) is kept
   secret until after a vendor submits, so no one can tune a model for just the cases that get checked.

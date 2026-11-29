@@ -161,7 +161,9 @@ The open design questions, and the precedent each one draws on, are tracked in
   assessment, a study plan carries a results assessment for an insurer's context of use (such as
   screening or pricing), and every study plan's results come with a credibility report: each
   factor's level against its threshold, gaps, placards and disclosure of what the results rely on.
-  See [`docs/credibility.md`](docs/credibility.md).
+  Spot checks, after Euro NCAP, compare a vendor's predictions with physical tests of runs chosen at
+  random from a committed seed (demonstrated with synthetic test data). See
+  [`docs/credibility.md`](docs/credibility.md).
 - [`src/models/EmergencyStop.mo`](src/models/EmergencyStop.mo) is the original single,
   self-contained model, kept as the simplest teaching example.
 
@@ -210,6 +212,7 @@ npm run dev       # the page, at the URL Vite prints
 npm run build     # type-check and production build into dist/
 npm run build:controllers   # recompile C controllers to WebAssembly (needs Clang with wasm32 support)
 npm run sweep -- src/plans/ExampleStudy.grid.json   # run a study plan in Node and print a summary
+npm run spotcheck -- predict | select | synthesize | compare   # spot checks (see docs/credibility.md)
 ```
 
 The Rumoca WebAssembly module is about 38 MB (12 MB compressed), so the first load takes a moment.

@@ -1,0 +1,110 @@
+{
+  "comment": "The runs selected for physical testing by the revealed seed. Anyone can check the seed against the protocol's commitment and repeat the selection.",
+  "protocol": "ExampleInsurer.spotchecks 0.1.0",
+  "seed": "example-seed-published-for-the-demo",
+  "predictions": "src/plans/spotchecks/ExampleStudy.grid/predictions.json",
+  "predictionsSha256": "aadfb07853c33e90b66c6cf5fb6bd72a1b7c0bd69669c1ac6696898dab2d3da8",
+  "plan": "src/plans/ExampleStudy.grid.json",
+  "runs": [
+    {
+      "run": 7,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 0.75,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 1.8
+      }
+    },
+    {
+      "run": 23,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 1.25,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      }
+    },
+    {
+      "run": 26,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 1.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 600,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2
+      }
+    },
+    {
+      "run": 52,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 2.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 600,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      }
+    },
+    {
+      "run": 53,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 2.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      }
+    }
+  ]
+}

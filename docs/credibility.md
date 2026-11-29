@@ -5,11 +5,12 @@ document records how the project will establish and report how far a model's res
 trusted, following NASA-STD-7009B and the other precedents in
 [design question 4](design-questions.md#4-trust-and-model-credibility).
 
-**Status.** Stages 1 to 3 of 4 are done. The standard has been read, and its definitions are
+**Status.** All four stages are done. The standard has been read, and its definitions are
 recorded as data in [`src/credibility/nasa-std-7009b.json`](../src/credibility/nasa-std-7009b.json).
 Robot models can have a dossier carrying their capability assessment ([below](#the-dossier)). Study
 plans name a context of use and carry a results assessment, and their results come with a credibility
-report ([below](#context-of-use-and-the-credibility-report)). Stage 4 (spot checks) is to come.
+report ([below](#context-of-use-and-the-credibility-report)). Models can be spot-checked against
+physical tests ([below](#spot-checks)), demonstrated with synthetic test data.
 
 ## What NASA-STD-7009B says
 
@@ -188,6 +189,57 @@ dossier (or that it has none) and what the result relies on.
 Technical Review. The random plan, for pricing (red), falls short on all eleven, and goes outside the
 model's verified ranges: it varies the safety layer's response time and payloads below 600 kg. That
 is the right answer for a model with no real robot behind it.
+
+## Spot checks
+
+After Euro NCAP's verification of manufacturers' virtual testing: the vendor predicts every run of a
+study plan, runs chosen at random **after** the predictions are submitted are tested physically, and
+the measurements are compared with the predictions within stated tolerances.
+
+**The protocol belongs to the insurer.**
+[`src/plans/insurer/ExampleInsurer.spotchecks.json`](../src/plans/insurer/ExampleInsurer.spotchecks.json)
+says which quantities are compared, each with a tolerance (stopping distance and closest approach
+within 0.1 m, stopping time within 0.1 s, contact speed within 0.15 m/s, the outcome category
+exactly), how many runs are checked (5), and a **commitment** to the secret seed that will select
+them: the seed's SHA-256 hash. Publishing the hash fixes the seed without revealing it, so the
+insurer can't change it after seeing the predictions, and the vendor can't know in advance which
+predictions will be checked. This is design question 5c's private sample.
+
+**The workflow** (`npm run spotcheck`, [`scripts/spotcheck.mjs`](../scripts/spotcheck.mjs), with the
+logic in [`src/spotcheck.js`](../src/spotcheck.js)):
+
+| Step | Who | Command |
+|---|---|---|
+| 1. Predict every run, with the model and software versions used | vendor | `npm run spotcheck -- predict <plan> --out predictions.json` |
+| 2. Reveal the seed (checked against the commitment) and select the runs | insurer | `npm run spotcheck -- select predictions.json --protocol <protocol> --seed <seed> --out selection.json` |
+| 3. Test the selected runs on the real robot | test lab | here: `npm run spotcheck -- synthesize selection.json --truth <json> --noise <n> --out physical.json` |
+| 4. Compare, and produce the dossier's evidence | insurer | `npm run spotcheck -- compare predictions.json physical.json --protocol <protocol> --out comparison.json` |
+
+The comparison refuses predictions made by other model versions than the library's. Its result is an
+evidence item, of kind `validation-test`, with a validation point for each run tested, to add to the
+model's dossier.
+
+**Two dossier rules follow** (`checkDossier`):
+
+- **Validation at level 2 or above needs a passed spot check against real tests.** Synthetic test
+  data never counts.
+- **A failed spot check means the model must be revised:** the dossier reports it as a problem until
+  it is.
+
+**The example** is in [`src/plans/spotchecks/ExampleStudy.grid/`](../src/plans/spotchecks/ExampleStudy.grid/).
+The protocol's seed is published here so anyone can repeat it: `example-seed-published-for-the-demo`.
+In real use it stays secret until the predictions are in. It selects runs 7, 23, 26, 52 and 53 of the
+grid plan. The **synthetic** "physical" results come from simulating a hypothetical real robot whose
+braking is 3% weaker and whose safety layer reacts 10 ms more slowly than the vendor claims, with
+measurement noise. All five pass. The result is recorded in the example dossier as synthetic evidence,
+and its validation level stays at 1.
+
+**What a failure looks like.** Against a "real" robot braking 20% weaker than claimed, three of the
+five runs fail. In one, a stop predicted to avoid the person becomes a contact. The other two, where
+the person steps out 2.5 m ahead, still pass: navigation stops the robot gently there, the safety
+layer's braking never comes into play, and its weakness doesn't show. **Which runs are checked
+matters**, which is why the selection must be random and unpredictable, and why a protocol should
+make sure the runs it can select exercise what matters.
 
 ## Also from the standard
 

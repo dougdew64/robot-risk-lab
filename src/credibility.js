@@ -14,7 +14,7 @@
 
 /**
  * @typedef {{ lowerLimit: number, upperLimit: number }} Range
- * @typedef {{ id: string, kind: string, title: string, description: string, reference?: string, date?: string, independent?: boolean }} Evidence
+ * @typedef {{ id: string, kind: string, title: string, description: string, reference?: string, date?: string, independent?: boolean, synthetic?: boolean, result?: "pass" | "fail", validationPoints?: any[] }} Evidence
  * @typedef {{ level: number, evidence: string[], rationale: string }} FactorAssessment
  * @typedef {{
  *   dossierFormat: string, example?: boolean, model: string, modelVersion: string,
@@ -100,6 +100,23 @@ export function checkDossier(dossier, { standard, catalog, versions, controllerV
   if (review && review.level >= 3) {
     const independent = (dossier.evidence ?? []).some((e) => review.evidence.includes(e.id) && e.kind === "review" && e.independent);
     if (!independent) problems.push("Development Technical Review: levels 3 and 4 need evidence of an independent review");
+  }
+
+  // Spot checks (src/spotcheck.js): validation levels 2 and up compare the
+  // model with measurements, so they need a passed spot check against real
+  // tests. Synthetic test data never counts. A failed spot check means the
+  // model must be revised.
+  const validation = assessed.validation;
+  if (validation && validation.level >= 2) {
+    const real = (dossier.evidence ?? []).some(
+      (e) => validation.evidence.includes(e.id) && e.kind === "validation-test" && !e.synthetic && /** @type {any} */ (e).result === "pass",
+    );
+    if (!real) problems.push("M&S Validation: levels 2 and up need a passed spot check against real (not synthetic) tests");
+  }
+  for (const e of dossier.evidence ?? []) {
+    if (e.kind === "validation-test" && /** @type {any} */ (e).result === "fail") {
+      problems.push(`evidence ${e.id}: a spot check failed, so the model must be revised`);
+    }
   }
 
   // Domain ranges: robot parameters, lower limit not above upper.

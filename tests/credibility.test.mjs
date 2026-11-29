@@ -65,7 +65,8 @@ test("the example dossier's capability assessment reads out against the standard
   ]);
   const validation = profile.find((f) => f.id === "validation");
   assert.match(validation.definition, /^The model is conceptually validated\./);
-  assert.deepEqual(validation.evidence.map((e) => e.id), ["C1"]);
+  // The conceptual model, and spot checks against synthetic data (which don't raise the level).
+  assert.deepEqual(validation.evidence.map((e) => e.id), ["C1", "S-ExampleInsurer.spotchecks-2026-11-29"]);
   assert.equal(twoLayer.example, true, "it says it's an example");
 });
 

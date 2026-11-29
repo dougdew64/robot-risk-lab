@@ -1,0 +1,159 @@
+{
+  "comment": "SYNTHETIC measurements standing in for physical tests. No real robot was tested: these come from simulating a hypothetical 'real' robot whose parameters differ from the vendor's as given in truth, with normal measurement noise of the given standard deviations.",
+  "synthetic": true,
+  "truth": {
+    "robot.a_brake": {
+      "scale": 0.97
+    },
+    "robot.t_react": {
+      "add": 0.01
+    }
+  },
+  "noise": {
+    "seed": 7,
+    "standardDeviations": {
+      "stoppingDistance": 0.01,
+      "stoppingTime": 0.01,
+      "contactSpeed": 0.02,
+      "closestApproach": 0.01
+    }
+  },
+  "selection": "src/plans/spotchecks/ExampleStudy.grid/selection.json",
+  "measurements": [
+    {
+      "run": 7,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 0.75,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 1.8
+      },
+      "kpis": {
+        "stoppingDistance": 2.213662946073576,
+        "stoppingTime": 1.897462853485559,
+        "contactSpeed": 0,
+        "closestApproach": 0.03846560253580431,
+        "outcome": "avoided"
+      }
+    },
+    {
+      "run": 23,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 1.25,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      },
+      "kpis": {
+        "stoppingDistance": 2.329404117553755,
+        "stoppingTime": 1.9453290952610207,
+        "contactSpeed": 0,
+        "closestApproach": 0.41451657429372246,
+        "outcome": "avoided"
+      }
+    },
+    {
+      "run": 26,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 1.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 600,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2
+      },
+      "kpis": {
+        "stoppingDistance": 2.4571460698262397,
+        "stoppingTime": 2.1148822789797137,
+        "contactSpeed": 0.010850452503386312,
+        "closestApproach": 0.5387514139593051,
+        "outcome": "avoided"
+      }
+    },
+    {
+      "run": 52,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 2.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 600,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      },
+      "kpis": {
+        "stoppingDistance": 2.9989310528196254,
+        "stoppingTime": 3.0241596885941453,
+        "contactSpeed": 0.0067224882685838275,
+        "closestApproach": 0.990423298975641,
+        "outcome": "avoided"
+      }
+    },
+    {
+      "run": 53,
+      "parameters": {
+        "stepOutTime": 1,
+        "stepOutGap": 2.5,
+        "endWhenRobotStops": 1,
+        "robot.speedLimit": 1.5,
+        "robot.m": 750,
+        "robot.bumperStiffness": 50000,
+        "robot.contactArea": 0.01,
+        "robot.navRange": 8,
+        "robot.standoff": 1,
+        "robot.a_nav": 0.5,
+        "robot.a_navMax": 1,
+        "robot.navFault": 0,
+        "robot.protectiveField": 0.8,
+        "robot.t_react": 0.1,
+        "robot.a_brake": 2.2
+      },
+      "kpis": {
+        "stoppingDistance": 3.0151605102314245,
+        "stoppingTime": 3.035534348421364,
+        "contactSpeed": 0.03632613246616819,
+        "closestApproach": 0.9957321648979777,
+        "outcome": "avoided"
+      }
+    }
+  ]
+}

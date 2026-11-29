@@ -1283,7 +1283,10 @@ the real robot, and each study plan rates its results on six more. Each factor i
 ("insufficient evidence") to 4, and the levels are never added up into a single score. The insurer
 decides how high each level must be for a given use: a quick screening needs less than setting a
 price. A study plan's results show every factor's level against its threshold, flag the gaps, and say
-plainly what the results rely on. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/credibility.md"><code>docs/credibility.md</code></a> explains it
+plainly what the results rely on. To check a vendor's model against reality, <em>spot checks</em>
+(after Euro NCAP) compare its predictions with physical tests of runs chosen at random. The insurer
+publishes a <em>commitment</em> to the secret seed that chooses them, its SHA-256 hash, before the
+vendor submits predictions, so neither side can game the choice. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/docs/credibility.md"><code>docs/credibility.md</code></a> explains it
 all.</p>
 
 <!-- ============================================================ -->
@@ -1600,6 +1603,8 @@ after a push.</p>
   <dt>Co-simulation</dt><dd>Running separately built components (such as a plant model and a
   controller) side by side, with a coordinator stepping each one and passing signals between
   them.</dd>
+  <dt>Commitment (cryptographic)</dt><dd>Publishing a hash of a secret, which fixes it without revealing
+  it. Revealing the secret later lets anyone check it against the hash.</dd>
   <dt>Commit (git)</dt><dd>A saved snapshot of the project, with a message and an ID.</dd>
   <dt>Component (React)</dt><dd>A function that returns a description of part of the page.
   <code>App</code> is one.</dd>
