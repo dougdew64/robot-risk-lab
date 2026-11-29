@@ -311,12 +311,23 @@ without revealing their internals. Checked: Rumoca 0.10.4 can't import FMUs (it 
 and standard FMUs carry native binaries that a browser can't load, which is why WebAssembly is
 the delivery format.
 
-**Open.**
-- Is WebAssembly's level of protection enough for vendors, or will some controllers have to run
-  only on a vendor's own server?
-- Whether to wrap WebAssembly controllers in an FMI-style interface, so the same controller could
-  also be used in standard FMI tools.
-- Should parts of an insurer's test suite stay private, so robots can't be tuned to pass it?
+**Decided on 2026-11-29, not yet implemented.**
+
+- **WebAssembly stays the default; vendor-hosted execution is a future option.** For vendors who
+  won't let a binary leave their premises, a controller could run on the vendor's own server, modelled
+  on the Modelica Association's **DCP (Distributed Co-simulation Protocol)**, which runs a component
+  on a remote machine and exchanges signals over a network. It can't run offline, and the network
+  delay becomes part of the controller's timing, which is safety-relevant.
+- **Controllers adopt FMI 3.0's co-simulation interface.** The WebAssembly module's functions follow
+  FMI 3.0's co-simulation function names and conventions (instantiate, set values, take a step, get
+  values), and the manifest follows the structure of FMI's `modelDescription.xml`. This replaces the
+  project's own interface (`reset`, `set_parameter`, `step`) with a standard, so a vendor who can
+  export an FMU as C source needs little glue code.
+- **Test suites are public; the sample is private.** As IIHS and Euro NCAP publish their protocols,
+  scenarios and their distributions are public, so vendors know what they're tested against. As Euro
+  NCAP picks its verification tests at random, the seed that selects spot checks (question 4) is kept
+  secret until after a vendor submits, so no one can tune a model for just the cases that get checked.
+  Results from any private scenarios an insurer runs must be disclosed as such.
 
 **Autonomy.** The robot's decision-making is likely the part vendors most want to keep private, and
 it may not be expressible as Modelica equations at all (a learned neural network, for example). The
@@ -335,15 +346,28 @@ The page and the tests gather every file in these folders. The list of robots an
 offer is `CATALOG` in [`src/study.js`](../src/study.js); their parameters come from the models
 themselves.
 
-**Open.**
-- Larger packages will want Modelica's standard directory layout (`package.mo` files and `within`
-  clauses). Rumoca's `simulate_model` takes a single source string; its source-root functions may
-  support the standard layout, but that hasn't been tried.
-- Versioning each contributor's package, and recording which versions a study used.
-- Whether the catalog should be discovered from the models rather than listed by hand.
-- Controllers live in `src/controllers/<name>/`, each a compiled `controller.wasm` plus a
-  `controller.json` manifest (and, for the example, its C source). A robot in the catalog names its
-  controller.
+Controllers live in `src/controllers/<name>/`, each a compiled `controller.wasm` plus a
+`controller.json` manifest (and, for the example, its C source). A robot in the catalog names its
+controller.
+
+**Decided on 2026-11-29, not yet implemented.**
+
+- **Directory layout: Modelica's standard package structure.** Contributions use the standard way of
+  splitting a package across files and folders (`package.mo` files and `within` clauses), as the
+  Modelica Standard Library does. First, check that Rumoca's source-root functions support it:
+  `simulate_model` takes a single source string.
+- **Versioning: Modelica's own annotations, with semantic versioning.** Each package declares its
+  version (`annotation(version = "...")`) and the interface version it was built against
+  (`annotation(uses(RiskLab(version = "0.2.0")))`). A major version change means a breaking change.
+  Every result records the version of every package it used, and the robot's software version. Study
+  plans already record their files' versions.
+- **The catalog is discovered from the models.** A model that extends the robot interface is a robot;
+  a model with a `RobotModel` slot is a scenario; titles come from the models' description strings.
+  Rumoca's class-listing functions may support this, but haven't been tried.
+- **Contributions live in their own repositories.** Like most Modelica libraries, vendors' and
+  insurers' packages live in their own repositories, versioned independently and loaded by version.
+  This repository keeps the shared interface (`RiskLab`), the assessment and the examples. Changes to
+  the shared interface go through this project, with version numbers, because everyone depends on it.
 
 **Autonomy.** Each robot model's version should identify the version of the autonomy software it
 represents, so results can be tied to a software release.
