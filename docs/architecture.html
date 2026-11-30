@@ -246,19 +246,19 @@ models and sweep logic are added.</p>
   <tr><td><code>src/main.tsx</code></td><td>TypeScript + JSX</td><td>Starts React and puts the app on the page.</td></tr>
   <tr><td><code>src/App.tsx</code></td><td>TypeScript + JSX</td><td>The form, the Simulate button and the results: everything you see.</td></tr>
   <tr><td><code>src/rumoca.worker.ts</code></td><td>TypeScript</td><td>Runs the simulator in the background so the page never freezes.</td></tr>
-  <tr><td><code>src/study.js</code></td><td>JavaScript</td><td>Registers the model library with Rumoca, discovers the robots and scenarios in it, checks package versions, and combines a robot and a scenario into a study. Shared by the page and the tests.</td></tr>
-  <tr><td><code>src/library.ts</code></td><td>TypeScript</td><td>Gathers the model library's files for the page (Node reads them with <code>scripts/library.mjs</code>).</td></tr>
-  <tr><td><code>src/cosim.js</code></td><td>JavaScript</td><td>Runs a robot whose controller is compiled to WebAssembly: steps the robot's body in Rumoca and calls the controller every sample period. Shared by the page's worker and the tests.</td></tr>
+  <tr><td><code>src/study.ts</code></td><td>TypeScript</td><td>Registers the model library with Rumoca, discovers the robots and scenarios in it, checks package versions, and combines a robot and a scenario into a study. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/library.ts</code></td><td>TypeScript</td><td>Gathers the model library's files for the page (Node reads them with <code>scripts/library.ts</code>).</td></tr>
+  <tr><td><code>src/cosim.ts</code></td><td>TypeScript</td><td>Runs a robot whose controller is compiled to WebAssembly: steps the robot's body in Rumoca and calls the controller every sample period. Shared by the page's worker and the tests.</td></tr>
   <tr><td><code>src/controllers/</code></td><td>C, JSON, WebAssembly</td><td>Robot controllers: each a compiled <code>controller.wasm</code> (with FMI 3.0's co-simulation functions) and a <code>modelDescription.json</code> manifest. Today: <code>ExampleTwoLayer</code>, with its C source.</td></tr>
-  <tr><td><code>src/assessment.js</code>, <code>src/assessment/</code></td><td>JavaScript, JSON</td><td>Turns a run's measurements into contact forces, ratings, outcome categories and near-miss measures, using placeholder body-region data and rating guidelines.</td></tr>
-  <tr><td><code>src/sweep.js</code>, <code>src/plans/</code></td><td>JavaScript, JSON</td><td>Study plans: the insurer's, vendor's and operator's files, and the code that expands a plan into runs, runs them and summarizes the results.</td></tr>
-  <tr><td><code>src/simulation.js</code></td><td>JavaScript</td><td>Reads the simulator's raw output: the whole run, where the robot stopped, a variable's final value. Shared by the page and the tests.</td></tr>
+  <tr><td><code>src/assessment.ts</code>, <code>src/assessment/</code></td><td>TypeScript, JSON</td><td>Turns a run's measurements into contact forces, ratings, outcome categories and near-miss measures, using placeholder body-region data and rating guidelines.</td></tr>
+  <tr><td><code>src/sweep.ts</code>, <code>src/plans/</code></td><td>TypeScript, JSON</td><td>Study plans: the insurer's, vendor's and operator's files, and the code that expands a plan into runs, runs them and summarizes the results.</td></tr>
+  <tr><td><code>src/simulation.ts</code></td><td>TypeScript</td><td>Reads the simulator's raw output: the whole run, where the robot stopped, a variable's final value. Shared by the page and the tests.</td></tr>
   <tr><td colspan="3"><strong>The tests</strong></td></tr>
-  <tr><td><code>tests/smoke.test.mjs</code></td><td>JavaScript</td><td>Runs EmergencyStop in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
-  <tr><td><code>tests/study.test.mjs</code></td><td>JavaScript</td><td>Runs studies in Node.js and checks them against exact formulas; runs every robot in every scenario.</td></tr>
-  <tr><td><code>tests/cosim.test.mjs</code></td><td>JavaScript</td><td>Runs the C controller with the robot's body, and checks it against the all-Modelica version and hand calculations.</td></tr>
-  <tr><td><code>tests/assessment.test.mjs</code>, <code>tests/sweep.test.mjs</code></td><td>JavaScript</td><td>Check the assessment's forces and ratings, and study plans' expansion, ownership rules and runs, against hand calculations.</td></tr>
-  <tr><td><code>scripts/sweep.mjs</code></td><td>JavaScript</td><td>Runs a study plan in Node: <code>npm run sweep -- &lt;plan.json&gt;</code>.</td></tr>
+  <tr><td><code>tests/smoke.test.ts</code></td><td>TypeScript</td><td>Runs EmergencyStop in Node.js (no browser) and checks the answers against the exact formulas.</td></tr>
+  <tr><td><code>tests/study.test.ts</code></td><td>TypeScript</td><td>Runs studies in Node.js and checks them against exact formulas; runs every robot in every scenario.</td></tr>
+  <tr><td><code>tests/cosim.test.ts</code></td><td>TypeScript</td><td>Runs the C controller with the robot's body, and checks it against the all-Modelica version and hand calculations.</td></tr>
+  <tr><td><code>tests/assessment.test.ts</code>, <code>tests/sweep.test.ts</code></td><td>TypeScript</td><td>Check the assessment's forces and ratings, and study plans' expansion, ownership rules and runs, against hand calculations.</td></tr>
+  <tr><td><code>scripts/sweep.ts</code></td><td>TypeScript</td><td>Runs a study plan in Node: <code>npm run sweep -- &lt;plan.json&gt;</code>.</td></tr>
   <tr><td><code>tests/browser/page.spec.ts</code></td><td>TypeScript</td><td>Opens the real page in Firefox and Chromium, clicks Simulate and checks the text it shows.</td></tr>
   <tr><td colspan="3"><strong>Documentation</strong></td></tr>
   <tr><td><code>README.md</code></td><td>Markdown</td><td>The repository's front page on GitHub.</td></tr>
@@ -313,7 +313,7 @@ sending messages.</p>
   <text x="62" y="195" font-size="12.5" class="muted">form, Simulate button, results</text>
 
   <rect class="box" x="50" y="222" width="135" height="58" rx="6"/>
-  <text x="62" y="244" font-size="13">simulation.js</text>
+  <text x="62" y="244" font-size="13">simulation.ts</text>
   <text x="62" y="264" font-size="12" class="muted">reads results</text>
 
   <rect class="warm" x="195" y="222" width="145" height="58" rx="6"/>
@@ -363,7 +363,7 @@ more detail.</p>
 <p>The tests run the same code in two other settings:</p>
 <ul>
   <li><strong>The Node.js test</strong> loads the same Rumoca file and the same
-  <code>simulation.js</code>, but with no browser and no page: just the physics.</li>
+  <code>simulation.ts</code>, but with no browser and no page: just the physics.</li>
   <li><strong>The Playwright test</strong> starts a real Firefox and a real Chromium, opens the
   page, and clicks the button like a person would.</li>
 </ul>
@@ -410,7 +410,7 @@ each simulation (step 4).</p>
 registered every robot model file and scenario model file with Rumoca, once, when it started. So
 <code>composeStudy</code> only has to write a short <em>study</em> model that places the robot into
 the scenario:</p>
-<p class="file">generated by composeStudy in src/study.js</p>
+<p class="file">generated by composeStudy in src/study.ts</p>
 <pre><code>model Study "ExampleRobots.SimpleAMR in ExampleScenarios.PersonAhead"
   extends ExampleScenarios.PersonAhead(redeclare model RobotModel = ExampleRobots.SimpleAMR);
 end Study;</code></pre>
@@ -462,7 +462,7 @@ send({ kind: "simulated", id: request.id, outcome });</code></pre>
 <li>
 <p><strong>The page reads the result.</strong> Back on the main thread, <code>w.onmessage</code>
 first checks the id. If you changed the robot or scenario after sending the request, the reply is out
-of date and is ignored. Otherwise, functions from <code>simulation.js</code> turn the raw JSON into
+of date and is ignored. Otherwise, functions from <code>simulation.ts</code> turn the raw JSON into
 answers:</p>
 <ul>
   <li><code>parseSimulation</code> turns the JSON into a list of times plus one list of values for
@@ -525,10 +525,10 @@ fly (<a href="#vite">section 5.9</a>).</p>
 module, with its own variables. A file shares something by <code>export</code>ing it, and another
 file uses it by <code>import</code>ing it. No more global variables shared between
 <code>&lt;script&gt;</code> tags.</p>
-<p class="file">src/simulation.js shares a function…</p>
+<p class="file">src/simulation.ts shares a function…</p>
 <pre><code>export function parseSimulation(raw) { ... }</code></pre>
 <p class="file">…and src/App.tsx uses it</p>
-<pre><code>import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";</code></pre>
+<pre><code>import { finalValue, parseSimulation, stoppingFacts } from "./simulation.ts";</code></pre>
 
 <p><strong><code>const</code> and <code>let</code></strong> replace <code>var</code>.
 <code>const</code> means the name can't be reassigned; <code>let</code> means it can.</p>
@@ -579,18 +579,24 @@ done result has a stopping distance. When the page checks <code>result.kind === 
 TypeScript knows from then on that <code>result.stoppingDistance</code> exists.</p>
 
 <p><strong>File endings.</strong> <code>.ts</code> is TypeScript. <code>.tsx</code> is TypeScript that
-also contains JSX, the HTML-like syntax React uses (next section). <code>.js</code> and
-<code>.mjs</code> are plain JavaScript.</p>
+also contains JSX, the HTML-like syntax React uses (next section). All of this project's own code is
+TypeScript: the page, the code it shares with Node, the command-line tools and the tests.</p>
 
-<p><strong>Why is <code>simulation.js</code> plain JavaScript?</strong> Because the Node test uses it
-too, and Node runs <code>.js</code> files directly with no translation step. The file still gets
-type-checked: its types are written in special comments (called <em>JSDoc</em>) that TypeScript
-reads:</p>
-<pre><code>/**
- * @param {string} raw the JSON string `simulate_model` returned
- * @returns {Run}
- */
-export function parseSimulation(raw) { ... }</code></pre>
+<p><strong>The same files run in the browser and in Node.</strong> Files such as
+<code>src/simulation.ts</code> are used by the page and also by the Node tests and command-line
+tools. For the page, Vite strips out the types. Node (version 22.18 and later) strips them itself,
+as it loads each file, so <code>node scripts/sweep.ts</code> just works. In both cases what runs is
+the plain JavaScript that's left:</p>
+<pre><code>export function parseSimulation(raw: string): Run { ... }   <span class="c">// what you write</span>
+export function parseSimulation(raw) { ... }                <span class="c">// what runs</span></code></pre>
+<p>Stripping only deletes, so it works only for TypeScript whose types can simply be removed. A
+few TypeScript features generate code of their own (<code>enum</code> is the best known), and this
+project doesn't use them. The setting <code>erasableSyntaxOnly</code> in <code>tsconfig.json</code>
+makes the checker refuse them. Imports name the <code>.ts</code> file
+(<code>import { finalValue } from "./simulation.ts"</code>), because Node loads exactly the file
+named. And a type is imported with the word <code>type</code>
+(<code>import { composeStudy, type ParameterInfo } from "./study.ts"</code>), so that stripping
+deletes the import too: by the time the code runs, there's no <code>ParameterInfo</code> to import.</p>
 
 <div class="note">
 <p><span class="label">A surprise for newcomers.</span> Vite strips the types out but <em>doesn't
@@ -743,7 +749,7 @@ on a web page next to Rumoca, and the same files can run unchanged in Node for l
 project already does this with an example controller (<a href="#controller">next section</a>).</p>
 
 <p>What <code>simulate_model</code> returns is a JSON string. The comment at the top of
-<code>simulation.js</code> describes its shape:</p>
+<code>simulation.ts</code> describes its shape:</p>
 <pre><code>{ payload: { names: ["x", "v", "E"], allData: [time[], x[], v[], E[]], ... } }</code></pre>
 <p>That's a list of variable names, and a table of numbers whose first column is time and whose next
 columns follow the names in order. <code>parseSimulation</code> turns that into
@@ -786,18 +792,18 @@ and role (parameter, input, output), and the sample period, so other code can dr
 without reading the C.</p>
 
 <p>JavaScript loads the module and calls its exports like ordinary functions. FMI passes arrays by
-pointer (an address in the module's memory), so a small wrapper in <code>src/cosim.js</code> writes
+pointer (an address in the module's memory), so a small wrapper in <code>src/cosim.ts</code> writes
 the arrays into the module's memory first:</p>
 <pre><code>const { instance } = await WebAssembly.instantiate(bytes);
 const fmu = fmi3(instance.exports);            <span class="c">// the wrapper</span>
 fmu.setFloat64([10, 11], [distance, speed]);   <span class="c">// value references 10 and 11: the inputs</span>
 const [acceleration] = fmu.getFloat64([20]);   <span class="c">// value reference 20: the output</span></code></pre>
 
-<p><strong>The co-simulation loop.</strong> <code>src/cosim.js</code> couples the controller to the
+<p><strong>The co-simulation loop.</strong> <code>src/cosim.ts</code> couples the controller to the
 robot's body, <code>ExampleRobots.ControlledAMR</code>, a Modelica model whose acceleration is an
 <code>input</code>. It runs the body with Rumoca's <code>WasmSimulationSession</code>, which can be
 advanced a step at a time:</p>
-<p class="file">src/cosim.js (abridged)</p>
+<p class="file">src/cosim.ts (abridged)</p>
 <pre><code>for (let k = 0; ; k++) {
   record();                                                    <span class="c">// save every variable's value</span>
   if ((k &gt; 0 &amp;&amp; session.get("robot.v") &lt;= 0) || t &gt;= tEnd) break;
@@ -995,7 +1001,7 @@ end PersonAhead;</code></pre>
   can't be read after <code>terminate</code> (see the controller section above).</li>
 </ul>
 
-<p><strong>4. A study</strong> isn't a file. <code>composeStudy</code> in <code>src/study.js</code>
+<p><strong>4. A study</strong> isn't a file. <code>composeStudy</code> in <code>src/study.ts</code>
 generates it when needed: it <code>extends</code> the scenario and fills the replaceable slot with a
 specific robot using <code>redeclare</code>.</p>
 <pre><code>model Study "ExampleRobots.SimpleAMR in ExampleScenarios.PersonAhead"
@@ -1006,7 +1012,7 @@ end Study;</code></pre>
 <p><span class="label">Why this matters.</span> Neither the robot nor the scenario mentions the other
 by name. Each depends only on the shared interface. So any robot that follows the interface can be
 placed in any scenario that uses it: an insurer's whole test suite can be run against every robot
-submitted to it. The test <code>tests/study.test.mjs</code> does exactly that with the catalog,
+submitted to it. The test <code>tests/study.test.ts</code> does exactly that with the catalog,
 running every robot in every scenario.</p>
 </div>
 
@@ -1037,7 +1043,7 @@ version of the shared interface it was built against, with Modelica's own annota
 end ExampleRobots;</code></pre>
 <p>Versions follow <em>semantic versioning</em>: <code>MAJOR.MINOR.PATCH</code>, where a new major
 version may break things that used the old one. (Before 1.0.0, any new minor version may.)
-<code>checkVersions</code> in <code>src/study.js</code> refuses to run with a package built against an
+<code>checkVersions</code> in <code>src/study.ts</code> refuses to run with a package built against an
 incompatible interface, and every result on the page says which versions it used.</p>
 
 <p><strong>Finding the robots and scenarios.</strong> Nobody lists them by hand.
@@ -1099,18 +1105,21 @@ questions, recorded in <a href="design-questions.html"><code>docs/design-questio
 <h3 id="node">5.8 Node.js and npm</h3>
 
 <p><strong>Node.js</strong> runs JavaScript outside a browser, on your computer directly, the way
-Python runs Python. This project uses it for three things: running the Node test, running the
-development tools (Vite, TypeScript, Playwright), and installing packages.</p>
+Python runs Python. It also runs TypeScript, by stripping the types out as it loads each file
+(<a href="#ts">section 5.3</a>). This project uses it for four things: running the Node tests,
+running the command-line tools (<code>npm run sweep</code>, <code>npm run spotcheck</code>), running
+the development tools (Vite, TypeScript, Playwright), and installing packages.</p>
 
 <p><strong>npm</strong> (which comes with Node) is the package manager. <code>package.json</code> is
 the project's manifest:</p>
 <p class="file">package.json (abridged)</p>
 <pre><code>{
-  "type": "module",                <span class="c">// treat .js files as modern modules (import/export)</span>
+  "type": "module",                <span class="c">// treat files as modern modules (import/export)</span>
+  "engines": { "node": "&gt;=22.18" },  <span class="c">// the oldest Node that runs TypeScript files</span>
   "scripts": {                     <span class="c">// commands, run with "npm run &lt;name&gt;"</span>
     "dev": "vite",
     "build": "tsc --noEmit &amp;&amp; vite build",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test tests/*.test.ts",
     "test:browser": "playwright test"
   },
   "dependencies": {                <span class="c">// needed by the page itself</span>
@@ -1201,10 +1210,10 @@ build: {
 
 <table>
   <tr><th></th><th>Node test</th><th>Browser test</th></tr>
-  <tr><td>Files</td><td><code>tests/smoke.test.mjs</code> (EmergencyStop),<br><code>tests/study.test.mjs</code> (studies),<br><code>tests/cosim.test.mjs</code> (the C controller),<br><code>tests/assessment.test.mjs</code>, <code>tests/sweep.test.mjs</code></td><td><code>tests/browser/page.spec.ts</code></td></tr>
+  <tr><td>Files</td><td><code>tests/smoke.test.ts</code> (EmergencyStop),<br><code>tests/study.test.ts</code> (studies),<br><code>tests/cosim.test.ts</code> (the C controller),<br><code>tests/assessment.test.ts</code>, <code>tests/sweep.test.ts</code></td><td><code>tests/browser/page.spec.ts</code></td></tr>
   <tr><td>Run with</td><td><code>npm test</code></td><td><code>npm run test:browser</code></td></tr>
   <tr><td>Question</td><td>Does the model, simulated by Rumoca, give the right physics?</td><td>Does the page, in a real browser, show the right answer?</td></tr>
-  <tr><td>Uses</td><td>Rumoca, <code>simulation.js</code>, <code>study.js</code>, the <code>.mo</code> files</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
+  <tr><td>Uses</td><td>Rumoca, <code>simulation.ts</code>, <code>study.ts</code>, the <code>.mo</code> files</td><td>Everything: page, worker, Rumoca, Vite's build</td></tr>
   <tr><td>Speed (today)</td><td>About 1 second</td><td>About 20 seconds</td></tr>
 </table>
 
@@ -1219,7 +1228,7 @@ stopping time     = t_react + v0 / a_brake           = 0.3 + 1           = 1.3 s
 the test, with that message, if the condition is false. There's one extra step a browser doesn't
 need: Node can't download the <code>.wasm</code> from a web address the way a browser does, so the
 test reads the file from disk and passes the bytes in:</p>
-<p class="file">tests/smoke.test.mjs</p>
+<p class="file">tests/smoke.test.ts</p>
 <pre><code>const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });</code></pre>
 
@@ -1255,7 +1264,7 @@ each body region, and a region's rating is its worst measure. This project does 
   <li>The <strong>scenario measures</strong>: the contact speed and the distance to the person over
   time. Which body region it would strike is part of the scenario's protocol, named in its
   <code>__RiskLab(bodyRegion = ...)</code> annotation.</li>
-  <li><code>src/assessment.js</code> <strong>computes criteria</strong> from the measurements. For a
+  <li><code>src/assessment.ts</code> <strong>computes criteria</strong> from the measurements. For a
   contact it uses the method of ISO/TS 15066 (the collaborative-robot safety standard): an inelastic
   collision, with the body region and the robot's bumper acting as springs. The peak force is then
   <code>F = v × √(μ × k)</code>, where <code>μ</code> is the <em>reduced mass</em>
@@ -1263,7 +1272,7 @@ each body region, and a region's rating is its worst measure. This project does 
   <li><code>src/assessment/rating-guidelines.json</code> <strong>rates</strong> each measure against
   limits, and holds the near-miss threshold.</li>
 </ul>
-<p class="file">src/assessment.js (abridged)</p>
+<p class="file">src/assessment.ts (abridged)</p>
 <pre><code>export function peakContactForce({ speed, robotMass, robotStiffness, region }) {
   return speed * Math.sqrt(reducedMass(robotMass, region) * combinedStiffness(robotStiffness, region));
 }</code></pre>
@@ -1295,7 +1304,7 @@ values:</p>
   "stepOutTime": 1.0,
   "stepOutGap": { "UniformDistribution": { "range": { "lowerLimit": 0.5, "upperLimit": 3.0 } } }
 }</code></pre>
-<p><code>src/sweep.js</code> expands a plan into its runs. A deterministic plan runs every combination
+<p><code>src/sweep.ts</code> expands a plan into its runs. A deterministic plan runs every combination
 of values; a stochastic plan draws samples from a <em>seeded</em> random number generator, so the same
 plan always gives the same runs, in any browser and in Node. It also enforces ownership: an insurer's
 file may not touch the robot, and an operator may only set what the vendor allows. Every run is
@@ -1333,7 +1342,7 @@ change whenever the code does.</p>
 dist/docs/architecture.html                        53.09 kB   <span class="c">// this guide</span>
 dist/assets/rumoca.worker-DZuz0e7O.js              11.91 kB   <span class="c">// the worker, plus Rumoca's glue</span>
 dist/assets/rumoca_bind_wasm_bg-2rEil1bE.wasm  38,035.16 kB   <span class="c">// the simulator</span>
-dist/assets/main-C6-VzTUO.js                      223.59 kB   <span class="c">// the demo: React, App, simulation.js, the model text</span></code></pre>
+dist/assets/main-C6-VzTUO.js                      223.59 kB   <span class="c">// the demo: React, App, simulation.ts, the model text</span></code></pre>
 <p>The random-looking parts of the names, like <code>DZuz0e7O</code>, are fingerprints of each
 file's contents. When a file changes its name changes, so browsers never use an out-of-date cached
 copy.</p>

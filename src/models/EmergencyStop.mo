@@ -3,7 +3,7 @@
 // Phase 1 (0 <= time < t_react): the robot has not yet reacted and keeps its speed.
 // Phase 2: it brakes at constant deceleration a_brake until it stops.
 //
-// Closed form, used by tests/smoke.test.mjs as an independent check:
+// Closed form, used by tests/smoke.test.ts as an independent check:
 //   stopping distance = v0*t_react + v0^2/(2*a_brake)
 //   stopping time     = t_react + v0/a_brake
 model EmergencyStop "Mobile robot braking to a stop after a detection delay"

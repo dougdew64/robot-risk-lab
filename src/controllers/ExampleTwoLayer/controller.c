@@ -12,7 +12,7 @@
 // that drives FMUs can drive this, and a vendor who can export an FMU as C
 // source needs little glue. Variables are addressed by value reference, as
 // listed in modelDescription.json, which follows the structure of FMI's
-// modelDescription.xml. The co-simulation master is src/cosim.js.
+// modelDescription.xml. The co-simulation master is src/cosim.ts.
 //
 // Freestanding C: no standard library, so it compiles to a tiny WebAssembly
 // module with no imports. Two simplifications follow from that: there is one

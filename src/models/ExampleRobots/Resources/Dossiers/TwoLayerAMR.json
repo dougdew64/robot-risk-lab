@@ -55,7 +55,7 @@
       "kind": "verification",
       "title": "Closed-form verification tests",
       "description": "Automated tests compare the model's stopping distances, stopping times, the moments each layer acts, and impact speeds with answers calculated by hand, for navigation working and failed, in both example scenarios, to stated tolerances (1 mm for distances, 5 ms for times).",
-      "reference": "tests/study.test.mjs",
+      "reference": "tests/study.test.ts",
       "date": "2026-11-29"
     },
     {
@@ -63,7 +63,7 @@
       "kind": "verification",
       "title": "Agreement with an independent implementation",
       "description": "The same logic written in C and run as a co-simulation agrees with this model to within what its 10 ms sampling explains.",
-      "reference": "tests/cosim.test.mjs",
+      "reference": "tests/cosim.test.ts",
       "date": "2026-11-29"
     },
     {

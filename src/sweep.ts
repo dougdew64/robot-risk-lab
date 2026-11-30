@@ -17,31 +17,49 @@
 // where range is { lowerLimit, upperLimit }. A plain number is a fixed value.
 // A deterministic plan runs every combination (a grid); a stochastic plan
 // draws `runs` samples from a seeded generator, so a plan always produces the
-// same runs. Plain JavaScript, shared by the browser worker and Node.
+// same runs. Shared by the browser worker and Node.
 
-/**
- * @typedef {{ lowerLimit: number, upperLimit: number }} Range
- * @typedef {number
- *   | { DistributionSet: { elements: number[] } }
- *   | { DistributionRange: { stepWidth: number, range: Range } }
- *   | { UniformDistribution: { range: Range } }
- *   | { NormalDistribution: { expectedValue: number, variance: number, range?: Range } }
- *   | { ProbabilityDistributionSet: { elements: { value: number, weight: number }[] } }} Distribution
- * @typedef {{ owner: "insurer", name: string, version: string, scenario: string, parameters: Record<string, Distribution> }} InsurerFile
- * @typedef {{ owner: "vendor", name: string, version: string, robot: string, specifications: Record<string, Distribution>, configurable: Record<string, Range> }} VendorFile
- * @typedef {{ owner: "operator", name: string, version: string, robot: string, configuration: Record<string, Distribution> }} OperatorFile
- * @typedef {{
- *   name: string, title: string, description: string,
- *   robot: string, scenario: string,
- *   insurer: string, vendor: string, operator: string,
- *   method: "deterministic" | "stochastic", runs?: number, seed?: number,
- *   contexts?: string, contextOfUse?: string,
- *   resultsAssessment?: import("./credibility.js").ResultsAssessment,
- * }} StudyPlan
- * @typedef {{ name: string, defaultValue: number, min: number | null, max: number | null }} ParameterLimits
- */
+import { assess, robotProperties, type Assessment, type BodyRegions, type RatingGuidelines } from "./assessment.ts";
+import type { ResultsAssessment } from "./credibility.ts";
+import type { Run } from "./simulation.ts";
 
-import { assess, robotProperties } from "./assessment.js";
+export type Range = { lowerLimit: number; upperLimit: number };
+export type Distribution =
+  | number
+  | { DistributionSet: { elements: number[] } }
+  | { DistributionRange: { stepWidth: number; range: Range } }
+  | { UniformDistribution: { range: Range } }
+  | { NormalDistribution: { expectedValue: number; variance: number; range?: Range } }
+  | { ProbabilityDistributionSet: { elements: { value: number; weight: number }[] } };
+export type InsurerFile = { owner: "insurer"; name: string; version: string; scenario: string; parameters: Record<string, Distribution> };
+export type VendorFile = {
+  owner: "vendor";
+  name: string;
+  version: string;
+  robot: string;
+  specifications: Record<string, Distribution>;
+  configurable: Record<string, Range>;
+};
+export type OperatorFile = { owner: "operator"; name: string; version: string; robot: string; configuration: Record<string, Distribution> };
+export type StudyPlan = {
+  name: string;
+  title: string;
+  description: string;
+  robot: string;
+  scenario: string;
+  insurer: string;
+  vendor: string;
+  operator: string;
+  method: "deterministic" | "stochastic";
+  runs?: number;
+  seed?: number;
+  contexts?: string;
+  contextOfUse?: string;
+  resultsAssessment?: ResultsAssessment;
+};
+export type ParameterLimits = { name: string; defaultValue: number; min: number | null; max: number | null };
+/** One run of a plan: its parameter values, and its assessment. */
+export type RunResult = { overrides: Record<string, number>; assessment: Assessment };
 
 const DETERMINISTIC = ["DistributionSet", "DistributionRange"];
 const STOCHASTIC = ["UniformDistribution", "NormalDistribution", "ProbabilityDistributionSet"];
@@ -50,11 +68,8 @@ const STOCHASTIC = ["UniformDistribution", "NormalDistribution", "ProbabilityDis
  * The robot parameters a plan's vendor and operator files set ("robot.x"):
  * the ones whose values a credibility report checks against the model's
  * verified and validated ranges.
- *
- * @param {{ vendor: VendorFile, operator: OperatorFile }} files
- * @returns {string[]}
  */
-export function plannedRobotParameters({ vendor, operator }) {
+export function plannedRobotParameters({ vendor, operator }: { vendor: VendorFile; operator: OperatorFile }): string[] {
   return [...Object.keys(vendor.specifications), ...Object.keys(operator.configuration)].map((n) => `robot.${n}`);
 }
 
@@ -66,18 +81,18 @@ export const MAX_RUNS = 10000;
  * run also contains every parameter's value (defaults included), so each run
  * is a complete, concrete scenario.
  *
- * @param {{ plan: StudyPlan, insurer: InsurerFile, vendor: VendorFile, operator: OperatorFile }} files
- * @param {ParameterLimits[]} parameters the study's parameters (from Rumoca's
- *   metadata, plus a controller's), giving names, defaults and physical limits
- * @returns {Record<string, number>[]}
+ * @param parameters the study's parameters (from Rumoca's metadata, plus a
+ *   controller's), giving names, defaults and physical limits
  */
-export function expandPlan({ plan, insurer, vendor, operator }, parameters) {
+export function expandPlan(
+  { plan, insurer, vendor, operator }: PlanFiles,
+  parameters: ParameterLimits[],
+): Record<string, number>[] {
   checkOwners({ plan, insurer, vendor, operator });
   const known = new Map(parameters.map((p) => [p.name, p]));
 
-  /** @type {[string, Distribution][]} */
-  const assigned = [];
-  const add = (/** @type {string} */ name, /** @type {Distribution} */ d, /** @type {string} */ who) => {
+  const assigned: [string, Distribution][] = [];
+  const add = (name: string, d: Distribution, who: string) => {
     if (!known.has(name)) throw new Error(`${who} sets ${name}, which this study doesn't have`);
     if (assigned.some(([n]) => n === name)) throw new Error(`${name} is set twice`);
     assigned.push([name, d]);
@@ -116,7 +131,7 @@ export function expandPlan({ plan, insurer, vendor, operator }, parameters) {
     if (kind && plan.method === "stochastic" && !STOCHASTIC.includes(kind)) {
       throw new Error(`${name}: a stochastic plan can't use ${kind}`);
     }
-    const p = /** @type {ParameterLimits} */ (known.get(name));
+    const p = known.get(name)!;
     for (const value of extremes(d)) {
       if ((p.min != null && value < p.min) || (p.max != null && value > p.max)) {
         throw new Error(`${name}: ${value} is outside the model's limits`);
@@ -127,8 +142,7 @@ export function expandPlan({ plan, insurer, vendor, operator }, parameters) {
   const defaults = Object.fromEntries(parameters.map((p) => [p.name, p.defaultValue]));
   if (plan.method === "deterministic") {
     // Every combination of every parameter's values.
-    /** @type {Record<string, number>[]} */
-    let runs = [{ ...defaults }];
+    let runs: Record<string, number>[] = [{ ...defaults }];
     for (const [name, d] of assigned) {
       const values = deterministicValues(d);
       if (runs.length * values.length > MAX_RUNS) throw new Error(`the plan has more than ${MAX_RUNS} runs`);
@@ -142,17 +156,16 @@ export function expandPlan({ plan, insurer, vendor, operator }, parameters) {
   }
   const random = generator(plan.seed ?? 1);
   return Array.from({ length: count }, () => {
-    /** @type {Record<string, number>} */
-    const run = { ...defaults };
+    const run: Record<string, number> = { ...defaults };
     for (const [name, d] of assigned) run[name] = sample(d, random);
     return run;
   });
 }
 
-/**
- * @param {{ plan: StudyPlan, insurer: InsurerFile, vendor: VendorFile, operator: OperatorFile }} files
- */
-function checkOwners({ plan, insurer, vendor, operator }) {
+/** A plan and the three owners' files it names. */
+export type PlanFiles = { plan: StudyPlan; insurer: InsurerFile; vendor: VendorFile; operator: OperatorFile };
+
+function checkOwners({ plan, insurer, vendor, operator }: PlanFiles) {
   if (insurer.owner !== "insurer" || vendor.owner !== "vendor" || operator.owner !== "operator") {
     throw new Error("the plan's insurer, vendor and operator files must each have the matching owner");
   }
@@ -166,17 +179,14 @@ function checkOwners({ plan, insurer, vendor, operator }) {
 
 /**
  * The values a deterministic distribution (or fixed value) takes.
- *
- * @param {Distribution} d
- * @returns {number[]}
  */
-function deterministicValues(d) {
+function deterministicValues(d: Distribution): number[] {
   if (typeof d === "number") return [d];
   if ("DistributionSet" in d) return d.DistributionSet.elements;
   if ("DistributionRange" in d) {
     const { stepWidth, range } = d.DistributionRange;
     if (!(stepWidth > 0)) throw new Error("a DistributionRange needs a positive stepWidth");
-    const values = [];
+    const values: number[] = [];
     // Steps counted as integers, so floating-point sums don't drop the upper limit.
     const steps = Math.floor((range.upperLimit - range.lowerLimit) / stepWidth + 1e-9);
     for (let i = 0; i <= steps; i++) values.push(+(range.lowerLimit + i * stepWidth).toFixed(12));
@@ -188,11 +198,8 @@ function deterministicValues(d) {
 /**
  * The smallest and largest values a distribution can produce (for checking
  * limits). A normal distribution without a range is unbounded.
- *
- * @param {Distribution} d
- * @returns {number[]}
  */
-function extremes(d) {
+function extremes(d: Distribution): number[] {
   if (typeof d === "number") return [d];
   if ("DistributionSet" in d) return d.DistributionSet.elements;
   if ("ProbabilityDistributionSet" in d) return d.ProbabilityDistributionSet.elements.map((e) => e.value);
@@ -206,11 +213,9 @@ function extremes(d) {
 /**
  * One sample from a stochastic distribution (or a fixed value).
  *
- * @param {Distribution} d
- * @param {() => number} random uniform on [0, 1)
- * @returns {number}
+ * @param random uniform on [0, 1)
  */
-function sample(d, random) {
+function sample(d: Distribution, random: () => number): number {
   if (typeof d === "number") return d;
   if ("UniformDistribution" in d) {
     const { lowerLimit, upperLimit } = d.UniformDistribution.range;
@@ -243,11 +248,8 @@ function sample(d, random) {
 /**
  * A small, seeded pseudo-random generator (mulberry32), uniform on [0, 1).
  * The same seed always gives the same sequence, in any browser or in Node.
- *
- * @param {number} seed
- * @returns {() => number}
  */
-export function generator(seed) {
+export function generator(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -259,20 +261,17 @@ export function generator(seed) {
 }
 
 /**
- * Runs and assesses each of a plan's runs.
- *
- * @param {{
- *   runs: Record<string, number>[],
- *   simulate: (overrides: Record<string, number>) => import("./simulation.js").Run,
- *   bodyRegion: string,
- *   bodyRegions: import("./assessment.js").BodyRegions,
- *   guidelines: import("./assessment.js").RatingGuidelines,
- *   onProgress?: (done: number, total: number) => void,
- * }} options `simulate` runs one study, by Rumoca's simulate_model or as a
- *   co-simulation
- * @returns {{ overrides: Record<string, number>, assessment: import("./assessment.js").Assessment }[]}
+ * Runs and assesses each of a plan's runs. `simulate` runs one study, by
+ * Rumoca's simulate_model or as a co-simulation.
  */
-export function runPlan({ runs, simulate, bodyRegion, bodyRegions, guidelines, onProgress }) {
+export function runPlan({ runs, simulate, bodyRegion, bodyRegions, guidelines, onProgress }: {
+  runs: Record<string, number>[];
+  simulate: (overrides: Record<string, number>) => Run;
+  bodyRegion: string;
+  bodyRegions: BodyRegions;
+  guidelines: RatingGuidelines;
+  onProgress?: (done: number, total: number) => void;
+}): RunResult[] {
   return runs.map((overrides, i) => {
     const run = simulate(overrides);
     const assessment = assess(run, { bodyRegion, robot: robotProperties(overrides) }, bodyRegions, guidelines);
@@ -283,13 +282,10 @@ export function runPlan({ runs, simulate, bodyRegion, bodyRegions, guidelines, o
 
 /**
  * Summarizes the assessments of a plan's runs.
- *
- * @param {{ overrides: Record<string, number>, assessment: import("./assessment.js").Assessment }[]} results
  */
-export function summarize(results) {
-  const count = (/** @type {(r: (typeof results)[number]) => boolean} */ f) => results.filter(f).length;
-  /** @type {Record<string, number>} */
-  const regionRatings = {};
+export function summarize(results: RunResult[]) {
+  const count = (f: (r: RunResult) => boolean) => results.filter(f).length;
+  const regionRatings: Record<string, number> = {};
   for (const r of results) {
     const rating = r.assessment.contact?.regionRating;
     if (rating) regionRatings[rating] = (regionRatings[rating] ?? 0) + 1;

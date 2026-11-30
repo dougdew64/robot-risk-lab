@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
-import { impactAt, parseSimulation, stoppingFacts } from "../src/simulation.js";
+import { impactAt, parseSimulation, stoppingFacts } from "../src/simulation.ts";
 
 // The .wasm sits beside the package's entry module; in a browser, init() fetches it.
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));

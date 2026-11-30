@@ -1,9 +1,7 @@
 // Co-simulation: a robot's body (a Modelica plant, run by Rumoca) coupled to
 // its controller (C/C++ compiled to WebAssembly, with FMI 3.0's co-simulation
 // interface), with this code as the "master" that steps them together. Shared
-// by the browser worker and the Node tests. Plain JavaScript (checked by
-// TypeScript through JSDoc) so Node runs it as is. See
-// docs/real-controllers.html.
+// by the browser worker and the Node tests. See docs/real-controllers.html.
 //
 // The master follows FMI 3.0's calling sequence for a co-simulation FMU:
 //   fmi3InstantiateCoSimulation
@@ -15,79 +13,89 @@
 //   fmi3Terminate, fmi3FreeInstance
 
 /**
+ * One variable in a controller's model description.
+ */
+export type ModelVariable = {
+  name: string;
+  valueReference: number;
+  type: "Float64" | "Boolean";
+  causality: "parameter" | "input" | "output" | "local";
+  variability: string;
+  start?: number | boolean;
+  unit?: string;
+  min?: number;
+  max?: number;
+  description: string;
+};
+
+/**
  * A controller's model description (modelDescription.json): what the master
  * needs to know to drive it, in the structure of FMI 3.0's
  * modelDescription.xml, plus this project's own annotations saying how it
  * connects to a robot body.
- *
- * @typedef {{
- *   name: string, valueReference: number, type: "Float64" | "Boolean",
- *   causality: "parameter" | "input" | "output" | "local", variability: string,
- *   start?: number | boolean, unit?: string, min?: number, max?: number, description: string,
- * }} ModelVariable
- * @typedef {{
- *   fmiVersion: string, modelName: string, instantiationToken: string, description: string, version: string,
- *   DefaultExperiment: { stepSize: number },
- *   ModelVariables: ModelVariable[],
- *   Annotations: { "robot-risk-lab": {
- *     plant: string,
- *     inputs: Record<string, string>,
- *     outputs: Record<string, string>,
- *     events: Record<string, string>,
- *   } },
- * }} ControllerManifest
  */
+export type ControllerManifest = {
+  fmiVersion: string;
+  modelName: string;
+  instantiationToken: string;
+  description: string;
+  version: string;
+  DefaultExperiment: { stepSize: number };
+  ModelVariables: ModelVariable[];
+  Annotations: {
+    "robot-risk-lab": {
+      plant: string;
+      inputs: Record<string, string>;
+      outputs: Record<string, string>;
+      events: Record<string, string>;
+    };
+  };
+};
 
 /**
  * The functions a controller's WebAssembly module exports: FMI 3.0's
  * co-simulation functions, plus a scratch buffer for the arrays they take.
- *
- * @typedef {{
- *   memory: WebAssembly.Memory,
- *   rrl_buffer: () => number,
- *   rrl_buffer_size: () => number,
- *   [fmi3Function: string]: any,
- * }} ControllerExports
+ * (The FMI functions are typed `any`: WebAssembly doesn't describe them.)
  */
+export type ControllerExports = {
+  memory: WebAssembly.Memory;
+  rrl_buffer: () => number;
+  rrl_buffer_size: () => number;
+  [fmi3Function: string]: any;
+};
 
 /** Controller parameters appear among the robot's, under this prefix. */
 export const CONTROLLER_PREFIX = "robot.controller.";
 
+import type { Run } from "./simulation.ts";
+import type { ParameterInfo } from "./study.ts";
+
 const FMI_OK = 0;
 
 /** This project's annotations in a controller's model description. */
-function links(/** @type {ControllerManifest} */ manifest) {
+function links(manifest: ControllerManifest) {
   return manifest.Annotations["robot-risk-lab"];
 }
 
 /**
  * The robot body (Modelica plant) this controller drives.
- *
- * @param {ControllerManifest} manifest
- * @returns {string}
  */
-export function controllerPlant(manifest) {
+export function controllerPlant(manifest: ControllerManifest): string {
   return links(manifest).plant;
 }
 
 /**
  * The controller's sample period: the co-simulation's communication step.
- *
- * @param {ControllerManifest} manifest
- * @returns {number}
  */
-export function controllerPeriod(manifest) {
+export function controllerPeriod(manifest: ControllerManifest): number {
   return manifest.DefaultExperiment.stepSize;
 }
 
 /**
  * The controller's parameters, in the same shape as the models' parameters
- * (see parseParameters in study.js), so the page can show them in its form.
- *
- * @param {ControllerManifest} manifest
- * @returns {import("./study.js").ParameterInfo[]}
+ * (see parseParameters in study.ts), so the page can show them in its form.
  */
-export function controllerParameters(manifest) {
+export function controllerParameters(manifest: ControllerManifest): ParameterInfo[] {
   return manifest.ModelVariables.filter((v) => v.causality === "parameter").map((v) => ({
     name: CONTROLLER_PREFIX + v.name,
     defaultValue: Number(v.start ?? 0),
@@ -101,11 +109,8 @@ export function controllerParameters(manifest) {
 
 /**
  * The study inputs the controller drives, for composeStudy's `inputs` option.
- *
- * @param {ControllerManifest} manifest
- * @returns {string[]}
  */
-export function controllerInputs(manifest) {
+export function controllerInputs(manifest: ControllerManifest): string[] {
   return Object.values(links(manifest).outputs);
 }
 
@@ -114,20 +119,17 @@ export function controllerInputs(manifest) {
  * of value references and values by pointer; they are written into the
  * module's scratch buffer: value references first, then values, 8-byte
  * aligned.
- *
- * @param {ControllerExports} fmu
  */
-export function fmi3(fmu) {
+export function fmi3(fmu: ControllerExports) {
   const base = fmu.rrl_buffer();
   const size = fmu.rrl_buffer_size();
-  /** @type {number} */
-  let instance = 0;
+  let instance: number = 0;
 
-  const check = (/** @type {string} */ name, /** @type {number} */ status) => {
+  const check = (name: string, status: number) => {
     if (status !== FMI_OK) throw new Error(`the controller's ${name} returned FMI status ${status}`);
   };
   /** Writes value references into the buffer; returns where the values go. */
-  const writeRefs = (/** @type {number[]} */ refs, /** @type {number} */ valueBytes) => {
+  const writeRefs = (refs: number[], valueBytes: number): number => {
     const valuesAt = base + Math.ceil((refs.length * 4) / 8) * 8;
     if (valuesAt + refs.length * valueBytes - base > size) throw new Error("too many values for the controller's buffer");
     new Uint32Array(fmu.memory.buffer, base, refs.length).set(refs);
@@ -140,28 +142,28 @@ export function fmi3(fmu) {
       instance = fmu.fmi3InstantiateCoSimulation(0, 0, 0, false, false, false, false, 0, 0, 0, 0, 0);
       if (!instance) throw new Error("the controller could not be instantiated");
     },
-    enterInitializationMode(/** @type {number} */ startTime) {
+    enterInitializationMode(startTime: number) {
       check("fmi3EnterInitializationMode", fmu.fmi3EnterInitializationMode(instance, false, 0, startTime, false, 0));
     },
     exitInitializationMode() {
       check("fmi3ExitInitializationMode", fmu.fmi3ExitInitializationMode(instance));
     },
-    setFloat64(/** @type {number[]} */ refs, /** @type {number[]} */ values) {
+    setFloat64(refs: number[], values: number[]) {
       const at = writeRefs(refs, 8);
       new Float64Array(fmu.memory.buffer, at, values.length).set(values);
       check("fmi3SetFloat64", fmu.fmi3SetFloat64(instance, base, refs.length, at, values.length));
     },
-    getFloat64(/** @type {number[]} */ refs) {
+    getFloat64(refs: number[]): number[] {
       const at = writeRefs(refs, 8);
       check("fmi3GetFloat64", fmu.fmi3GetFloat64(instance, base, refs.length, at, refs.length));
       return Array.from(new Float64Array(fmu.memory.buffer, at, refs.length));
     },
-    setBoolean(/** @type {number[]} */ refs, /** @type {boolean[]} */ values) {
+    setBoolean(refs: number[], values: boolean[]) {
       const at = writeRefs(refs, 1);
       new Uint8Array(fmu.memory.buffer, at, values.length).set(values.map((v) => (v ? 1 : 0)));
       check("fmi3SetBoolean", fmu.fmi3SetBoolean(instance, base, refs.length, at, values.length));
     },
-    doStep(/** @type {number} */ currentCommunicationPoint, /** @type {number} */ communicationStepSize) {
+    doStep(currentCommunicationPoint: number, communicationStepSize: number) {
       // Four results come back through pointers: three Booleans and a time.
       const flags = base + size - 16;
       check("fmi3DoStep", fmu.fmi3DoStep(instance, currentCommunicationPoint, communicationStepSize, true,
@@ -181,22 +183,21 @@ export function fmi3(fmu) {
  * parseSimulation does, so the same functions read it. The controller's
  * recorded events appear as series too, under the names its manifest gives.
  *
- * @param {{
- *   rumoca: any,
- *   source: string,
- *   model: string,
- *   manifest: ControllerManifest,
- *   controller: ControllerExports,
- *   overrides: Record<string, number>,
- *   tEnd: number,
- * }} options `rumoca` is the initialized Rumoca module; `source` and `model`
- *   come from composeStudy, with the controller's inputs exposed; `overrides`
- *   may include controller parameters (names starting with CONTROLLER_PREFIX).
- * @returns {import("./simulation.js").Run}
+ * `rumoca` is the initialized Rumoca module; `source` and `model` come from
+ * composeStudy, with the controller's inputs exposed; `overrides` may include
+ * controller parameters (names starting with CONTROLLER_PREFIX).
  */
-export function runCoSimulation({ rumoca, source, model, manifest, controller, overrides, tEnd }) {
+export function runCoSimulation({ rumoca, source, model, manifest, controller, overrides, tEnd }: {
+  rumoca: any;
+  source: string;
+  model: string;
+  manifest: ControllerManifest;
+  controller: ControllerExports;
+  overrides: Record<string, number>;
+  tEnd: number;
+}): Run {
   const { inputs, outputs, events } = links(manifest);
-  const variable = (/** @type {string} */ name) => {
+  const variable = (name: string): ModelVariable => {
     const v = manifest.ModelVariables.find((mv) => mv.name === name);
     if (!v) throw new Error(`the controller has no variable named ${name}`);
     return v;
@@ -210,10 +211,8 @@ export function runCoSimulation({ rumoca, source, model, manifest, controller, o
   const period = controllerPeriod(manifest);
 
   // Split the overrides between the controller and the Modelica models.
-  /** @type {Record<string, number>} */
-  const modelParameters = {};
-  /** @type {Record<string, number>} */
-  const controllerValues = {};
+  const modelParameters: Record<string, number> = {};
+  const controllerValues: Record<string, number> = {};
   for (const [name, value] of Object.entries(overrides)) {
     if (name.startsWith(CONTROLLER_PREFIX)) controllerValues[name.slice(CONTROLLER_PREFIX.length)] = value;
     else modelParameters[name] = value;
@@ -240,12 +239,9 @@ export function runCoSimulation({ rumoca, source, model, manifest, controller, o
     JSON.stringify({ parameters: { ...modelParameters, endWhenRobotStops: 0 }, initial_inputs: [[studyInput, 0]] }),
   );
   try {
-    /** @type {string[]} */
-    const names = JSON.parse(session.variable_names());
-    /** @type {number[]} */
-    const time = [];
-    /** @type {Record<string, number[]>} */
-    const series = Object.fromEntries([...names, ...Object.values(events)].map((n) => [n, []]));
+    const names: string[] = JSON.parse(session.variable_names());
+    const time: number[] = [];
+    const series: Record<string, number[]> = Object.fromEntries([...names, ...Object.values(events)].map((n) => [n, []]));
 
     const record = () => {
       time.push(session.time());

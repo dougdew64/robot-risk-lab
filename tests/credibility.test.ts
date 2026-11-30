@@ -1,4 +1,4 @@
-// Model credibility (src/credibility.js): NASA-STD-7009B's definitions as
+// Model credibility (src/credibility.ts): NASA-STD-7009B's definitions as
 // recorded, and checking and reading model dossiers.
 
 import { test } from "node:test";
@@ -7,12 +7,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
-import { checkVersions, composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.js";
+import { checkVersions, composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.ts";
 import {
   capabilityProfile, checkDossier, checkResultsAssessment, credibilityReport, criticality, domainCheck, dossiersByModel,
-} from "../src/credibility.js";
-import { expandPlan, plannedRobotParameters } from "../src/sweep.js";
-import { readController, readDossiers, readLibrary, readStandard } from "../scripts/library.mjs";
+  type Dossier,
+} from "../src/credibility.ts";
+import { expandPlan, plannedRobotParameters } from "../src/sweep.ts";
+import { readController, readDossiers, readLibrary, readStandard } from "../scripts/library.ts";
 
 const library = readLibrary();
 const standard = readStandard();
@@ -26,7 +27,7 @@ const context = {
 };
 const twoLayer = dossiersByModel(dossiers)["ExampleRobots.TwoLayerAMR"];
 /** A deep copy of the example dossier, changed by `change`. */
-const changed = (change) => {
+const changed = (change: (d: Dossier) => void) => {
   const copy = structuredClone(twoLayer);
   change(copy);
   return copy;
@@ -50,7 +51,7 @@ test("the standard's definitions are recorded completely: 5 capability and 6 res
   }
   // Pricing a policy for a robot with no claims history: a controlling
   // model (5) and possible death (V) is red.
-  assert.equal(standard.criticality.matrix["5"]["V"], "R");
+  assert.equal((standard.criticality.matrix["5"] as Record<string, string>)["V"], "R");
 });
 
 test("every dossier in the library passes its checks", () => {
@@ -63,7 +64,7 @@ test("the example dossier's capability assessment reads out against the standard
   assert.deepEqual(profile.map((f) => [f.id, f.level]), [
     ["dataPedigree", 0], ["verification", 2], ["validation", 1], ["developmentReview", 0], ["developmentManagement", 1],
   ]);
-  const validation = profile.find((f) => f.id === "validation");
+  const validation = profile.find((f) => f.id === "validation")!;
   assert.match(validation.definition, /^The model is conceptually validated\./);
   // The conceptual model, and spot checks against synthetic data (which don't raise the level).
   assert.deepEqual(validation.evidence.map((e) => e.id), ["C1", "S-ExampleInsurer.spotchecks-2026-11-29"]);
@@ -76,7 +77,7 @@ test("a dossier must describe the model's current version", () => {
 });
 
 test("every capability factor needs a level from 0 to 4, and a level above 0 needs evidence that exists", () => {
-  const problems = (change) => checkDossier(changed(change), context).join("\n");
+  const problems = (change: (d: Dossier) => void) => checkDossier(changed(change), context).join("\n");
   assert.match(problems((d) => { delete d.capabilityAssessment.factors.validation; }), /no level for M&S Validation/);
   assert.match(problems((d) => { d.capabilityAssessment.factors.validation.level = 5; }), /whole number from 0 to 4/);
   assert.match(problems((d) => { d.capabilityAssessment.factors.dataPedigree.level = 2; }), /Data Pedigree: a level above 0 must cite evidence/);
@@ -111,8 +112,8 @@ test("a controller-driven robot's dossier must describe the controller's current
 rumoca.initSync({ module: readFileSync(new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"))) });
 registerLibrary(rumoca, library);
 const plans = new URL("../src/plans/", import.meta.url);
-const readPlanFile = (path) => JSON.parse(readFileSync(new URL(path, plans), "utf8"));
-const loadPlan = (name) => {
+const readPlanFile = (path: string) => JSON.parse(readFileSync(new URL(path, plans), "utf8"));
+const loadPlan = (name: string) => {
   const plan = readPlanFile(name);
   return {
     plan,
@@ -125,7 +126,7 @@ const loadPlan = (name) => {
 const study = composeStudy({ robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenarios.PersonStepsOut" });
 const parameters = parseParameters(rumoca.model_parameter_metadata(study.source, study.model));
 /** The credibility report for a plan, without running it: the report needs only its runs' parameters. */
-const reportFor = (name) => {
+const reportFor = (name: string) => {
   const files = loadPlan(name);
   return credibilityReport({
     standard,
@@ -162,13 +163,16 @@ test("the domain check: the grid plan stays within the verified ranges, the rand
 });
 
 test("a results assessment can't claim what the study contradicts", () => {
-  const assessment = (levels) => ({
+  const assessment = (levels: Record<string, number>) => ({
     assessedBy: "test", independent: false, date: "2026-11-29",
     factors: Object.fromEntries(standard.assessments.results.factors.map((f) => [f.id, { level: levels[f.id] ?? 0, rationale: "x" }])),
   });
   const outside = { withinValidated: false, withinVerified: false, outside: [] };
   const verified = { withinValidated: false, withinVerified: true, outside: [] };
-  const check = (levels, study) => checkResultsAssessment(assessment(levels), { standard, ...study }).join("\n");
+  const check = (
+    levels: Record<string, number>,
+    study: { method: "deterministic" | "stochastic"; varied: number; domain: ReturnType<typeof domainCheck> },
+  ) => checkResultsAssessment(assessment(levels), { standard, ...study }).join("\n");
   assert.match(check({ useAssessment: 3 }, { method: "stochastic", varied: 1, domain: outside }), /level 3 needs the study within the model's verified domain/);
   assert.equal(check({ useAssessment: 3 }, { method: "stochastic", varied: 1, domain: verified }), "");
   assert.match(check({ useAssessment: 4 }, { method: "stochastic", varied: 1, domain: verified }), /level 4 needs the study within the model's validated domain/);

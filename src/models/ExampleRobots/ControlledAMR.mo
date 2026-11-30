@@ -5,7 +5,7 @@ model ControlledAMR
   "Example: navigation plus safety layer, controller in C (WebAssembly)"
   // Only the physics is here. Its acceleration comes from a controller
   // written in C and compiled to WebAssembly (src/controllers/), coupled to
-  // this model by a co-simulation (src/cosim.js). See docs/real-controllers.html.
+  // this model by a co-simulation (src/cosim.ts). See docs/real-controllers.html.
   extends RiskLab.Interfaces.MobileRobot(
     speedLimit = 1.5, m = 600, bumperStiffness = 50000, contactArea = 0.01);
   input Real a_cmd(unit = "m/s2") "Acceleration commanded by the controller";

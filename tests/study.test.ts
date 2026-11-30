@@ -15,9 +15,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
-import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
-import { checkVersions, compatible, composeStudy, discoverCatalog, packageVersions, parseParameters, registerLibrary, RUN_CONTROL_PARAMETERS } from "../src/study.js";
-import { readLibrary } from "../scripts/library.mjs";
+import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.ts";
+import { checkVersions, compatible, composeStudy, discoverCatalog, packageVersions, parseParameters, registerLibrary, RUN_CONTROL_PARAMETERS } from "../src/study.ts";
+import { readLibrary } from "../scripts/library.ts";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
@@ -36,7 +36,7 @@ function study(overrides = {}) {
   return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
 }
 
-function close(actual, expected, tolerance, what) {
+function close(actual: number, expected: number, tolerance: number, what: string) {
   assert.ok(Math.abs(actual - expected) < tolerance, `${what}: ${actual}, closed form ${expected}`);
 }
 
@@ -104,7 +104,7 @@ test("the study's parameters are read from the models", () => {
 });
 
 test("every robot in the catalog runs in every scenario in the catalog", () => {
-  // Robots driven by a controller run as co-simulations: see cosim.test.mjs.
+  // Robots driven by a controller run as co-simulations: see cosim.test.ts.
   for (const scenario of CATALOG.scenarios) {
     for (const robot of CATALOG.robots.filter((r) => !r.controller)) {
       const { source, model } = composeStudy({ scenario: scenario.model, robot: robot.model });
@@ -128,7 +128,7 @@ const twoLayer = { robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenari
 const stepsOut = { robot: "ExampleRobots.TwoLayerAMR", scenario: "ExampleScenarios.PersonStepsOut" };
 
 /** Simulates a study given as { robot, scenario } with the given overrides. */
-function run(which, overrides = {}) {
+function run(which: { robot: string; scenario: string }, overrides: Record<string, number> = {}) {
   const { source, model } = composeStudy(which);
   return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
 }
@@ -221,8 +221,9 @@ test("the library is in Modelica's standard package layout, and Rumoca reads it"
   assert.ok(library["RiskLab/package.mo"], "a package is a folder with a package.mo");
   assert.match(library["ExampleRobots/SimpleAMR.mo"], /^within ExampleRobots;/, "each class is a file with a within clause");
   // Rumoca lists the registered classes, with the right hierarchy.
-  const names = [];
-  const walk = (classes) => classes.forEach((c) => { names.push(c.qualified_name); walk(c.children ?? []); });
+  type ClassEntry = { qualified_name: string; children?: ClassEntry[] };
+  const names: string[] = [];
+  const walk = (classes: ClassEntry[]) => classes.forEach((c) => { names.push(c.qualified_name); walk(c.children ?? []); });
   walk(JSON.parse(rumoca.list_classes()).classes);
   for (const name of ["RiskLab.Interfaces.MobileRobot", "ExampleRobots.SimpleAMR", "ExampleScenarios.PersonStepsOut"]) {
     assert.ok(names.includes(name), name);
@@ -254,7 +255,7 @@ test("discovery finds a newly added robot and scenario with no other change", ()
 });
 
 test("a scenario must be partial, because it can't run without a robot", () => {
-  const scenario = (/** @type {string} */ prefix) => ({
+  const scenario = (prefix: string) => ({
     ...library,
     "InsurerY/package.mo": 'package InsurerY "An insurer"\n  annotation(version = "1.0.0", uses(RiskLab(version = "0.2.0")));\nend InsurerY;',
     "InsurerY/Wall.mo": `within InsurerY;\n${prefix}model Wall "InsurerY: wall ahead"\n  replaceable model RobotModel = RiskLab.Interfaces.MobileRobot;\n  RobotModel robot;\nequation\n  robot.obstacleDistance = 5 - robot.x;\n  annotation(__RiskLab(bodyRegion = "LowerLeg"));\nend Wall;`,

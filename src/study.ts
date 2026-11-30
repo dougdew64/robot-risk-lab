@@ -11,8 +11,7 @@
 //
 // A study is not a file: it is generated here, as a Modelica model that
 // extends the scenario and plugs the robot into the scenario's replaceable
-// `RobotModel` slot. Shared by the browser app and Node. Plain JavaScript
-// (checked by TypeScript through JSDoc) so Node runs it as is.
+// `RobotModel` slot. Shared by the browser app and Node.
 
 /** The name of the generated study model. */
 export const STUDY_MODEL = "Study";
@@ -26,25 +25,23 @@ export const ROBOT_INTERFACE = "RiskLab.Interfaces.MobileRobot";
  */
 export const RUN_CONTROL_PARAMETERS = ["endWhenRobotStops"];
 
-/**
- * @typedef {Record<string, string>} Library file path -> text, for every .mo file and package.order file
- * @typedef {{ model: string, title: string, controller?: string }} RobotEntry
- * @typedef {{ model: string, title: string, bodyRegion: string }} ScenarioEntry
- * @typedef {{ robots: RobotEntry[], scenarios: ScenarioEntry[] }} Catalog
- */
+/** File path -> text, for every .mo file and package.order file. */
+export type Library = Record<string, string>;
+export type RobotEntry = { model: string; title: string; controller?: string };
+export type ScenarioEntry = { model: string; title: string; bodyRegion: string };
+export type Catalog = { robots: RobotEntry[]; scenarios: ScenarioEntry[] };
 
 /** The library each Rumoca module was last given, so it is registered only once. */
-const registered = new WeakMap();
+const registered = new WeakMap<object, string>();
 
 /**
  * Registers the library's files with Rumoca, so that later calls (simulating,
  * listing parameters, stepped sessions) can use its packages. Rumoca keeps
  * them until it is given another library.
  *
- * @param {any} rumoca the initialized Rumoca module
- * @param {Library} library
+ * @param rumoca the initialized Rumoca module
  */
-export function registerLibrary(rumoca, library) {
+export function registerLibrary(rumoca: any, library: Library) {
   const json = JSON.stringify(library);
   if (registered.get(rumoca) === json) return;
   rumoca.sync_workspace_sources(json);
@@ -66,11 +63,12 @@ const QUALIFIED_NAME = /^[A-Za-z_]\w*(\.[A-Za-z_]\w*)*$/;
  * for listing parameters: Rumoca won't list them while an input has no value,
  * and the list doesn't depend on the inputs.
  *
- * @param {{ scenario: string, robot: string }} choice fully qualified model names
- * @param {{ inputs?: string[], holdInputsAtZero?: boolean }} [options]
- * @returns {{ source: string, model: string }}
+ * The choice gives fully qualified model names.
  */
-export function composeStudy({ scenario, robot }, { inputs = [], holdInputsAtZero = false } = {}) {
+export function composeStudy(
+  { scenario, robot }: { scenario: string; robot: string },
+  { inputs = [], holdInputsAtZero = false }: { inputs?: string[]; holdInputsAtZero?: boolean } = {},
+): { source: string; model: string } {
   for (const name of [scenario, robot]) {
     if (!QUALIFIED_NAME.test(name)) throw new Error(`not a Modelica class name: ${name}`);
   }
@@ -102,7 +100,7 @@ export function composeStudy({ scenario, robot }, { inputs = [], holdInputsAtZer
  *     annotation(__RiskLab(controller = "...")) for a robot driven by a
  *     controller (src/controllers/), and
  *     annotation(__RiskLab(bodyRegion = "...")) for the body region a
- *     scenario's robot would strike (src/assessment.js).
+ *     scenario's robot would strike (src/assessment.ts).
  *
  * They are listed in each package's own order, from its package.order file
  * (the standard layout's way of ordering a package's classes).
@@ -111,13 +109,9 @@ export function composeStudy({ scenario, robot }, { inputs = [], holdInputsAtZer
  * holds one class, and its `within` clause names its package. (Rumoca can list
  * classes, but doesn't report what a class extends or its annotations.) A
  * robot must name the interface by its full name, as above.
- *
- * @param {Library} library
- * @returns {Catalog}
  */
-export function discoverCatalog(library) {
-  /** @type {Catalog} */
-  const catalog = { robots: [], scenarios: [] };
+export function discoverCatalog(library: Library): Catalog {
+  const catalog: Catalog = { robots: [], scenarios: [] };
   for (const [path, text] of Object.entries(library)) {
     if (!path.endsWith(".mo") || path.endsWith("package.mo")) continue;
     const code = withoutComments(text);
@@ -138,17 +132,17 @@ export function discoverCatalog(library) {
     }
   }
   // Packages alphabetically; within a package, in its package.order.
-  const position = (/** @type {string} */ model) => {
+  const position = (model: string): [string, number, string] => {
     const dot = model.lastIndexOf(".");
     const order = (library[`${model.slice(0, dot).replaceAll(".", "/")}/package.order`] ?? "")
       .split("\n").map((line) => line.trim());
     const index = order.indexOf(model.slice(dot + 1));
     return [model.slice(0, dot), index < 0 ? Infinity : index, model];
   };
-  const byPosition = (/** @type {{ model: string }} */ a, /** @type {{ model: string }} */ b) => {
+  const byPosition = (a: { model: string }, b: { model: string }) => {
     const [pa, ia, ma] = position(a.model);
     const [pb, ib, mb] = position(b.model);
-    return String(pa).localeCompare(String(pb)) || Number(ia) - Number(ib) || String(ma).localeCompare(String(mb));
+    return pa.localeCompare(pb) || ia - ib || ma.localeCompare(mb);
   };
   catalog.robots.sort(byPosition);
   catalog.scenarios.sort(byPosition);
@@ -159,21 +153,16 @@ export function discoverCatalog(library) {
  * Each package's version, and the versions of other packages it says it was
  * built against, from Modelica's standard annotations in its package.mo:
  *   annotation(version = "0.1.0", uses(RiskLab(version = "0.2.0")))
- *
- * @param {Library} library
- * @returns {Record<string, { version: string | null, uses: Record<string, string> }>}
  */
-export function packageVersions(library) {
-  /** @type {Record<string, { version: string | null, uses: Record<string, string> }>} */
-  const packages = {};
+export function packageVersions(library: Library): Record<string, { version: string | null; uses: Record<string, string> }> {
+  const packages: Record<string, { version: string | null; uses: Record<string, string> }> = {};
   for (const [path, text] of Object.entries(library)) {
     // Only top-level packages: "RiskLab/package.mo", not "RiskLab/Interfaces/package.mo".
     const top = path.match(/^(\w+)\/package\.mo$/);
     if (!top) continue;
     const code = withoutComments(text);
     const version = code.match(/annotation\s*\(\s*version\s*=\s*"([^"]+)"/);
-    /** @type {Record<string, string>} */
-    const uses = {};
+    const uses: Record<string, string> = {};
     const usesClause = code.match(/uses\s*\(((?:[^()]|\([^()]*\))*)\)/);
     if (usesClause) {
       for (const m of usesClause[1].matchAll(/(\w+)\s*\(\s*version\s*=\s*"([^"]+)"\s*\)/g)) uses[m[1]] = m[2];
@@ -188,12 +177,8 @@ export function packageVersions(library) {
  * `required`, under semantic versioning: the same major version, and at least
  * the required minor version. Before 1.0.0, every minor version may break
  * compatibility, so the minor version must match.
- *
- * @param {string} actual
- * @param {string} required
- * @returns {boolean}
  */
-export function compatible(actual, required) {
+export function compatible(actual: string, required: string): boolean {
   const [aMajor, aMinor] = actual.split(".").map(Number);
   const [rMajor, rMinor] = required.split(".").map(Number);
   if (aMajor !== rMajor) return false;
@@ -203,15 +188,11 @@ export function compatible(actual, required) {
 /**
  * Checks every package's `uses` against the versions in the library, and
  * that every top-level package declares a version. Throws on the first
- * problem; returns the versions otherwise.
- *
- * @param {Library} library
- * @returns {Record<string, string>} package name -> version
+ * problem; returns the versions otherwise, as package name -> version.
  */
-export function checkVersions(library) {
+export function checkVersions(library: Library): Record<string, string> {
   const packages = packageVersions(library);
-  /** @type {Record<string, string>} */
-  const versions = {};
+  const versions: Record<string, string> = {};
   for (const [name, { version }] of Object.entries(packages)) {
     if (!version) throw new Error(`the package ${name} doesn't declare its version`);
     versions[name] = version;
@@ -228,15 +209,14 @@ export function checkVersions(library) {
 }
 
 /** Modelica source with its comments removed, for reading declarations. */
-function withoutComments(/** @type {string} */ text) {
+function withoutComments(text: string): string {
   return text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
 
 /** The key = "value" pairs of a class's __RiskLab(...) annotation. */
-function vendorAnnotation(/** @type {string} */ code) {
+function vendorAnnotation(code: string): Record<string, string> {
   const m = code.match(/__RiskLab\s*\(([^)]*)\)/);
-  /** @type {Record<string, string>} */
-  const properties = {};
+  const properties: Record<string, string> = {};
   if (m) for (const p of m[1].matchAll(/(\w+)\s*=\s*"([^"]*)"/g)) properties[p[1]] = p[2];
   return properties;
 }
@@ -246,16 +226,20 @@ function vendorAnnotation(/** @type {string} */ code) {
  * reports it. Names inside the robot start with "robot."; the others belong
  * to the scenario. A Boolean parameter (`boolean: true`) is passed to Rumoca
  * as 1 (true) or 0 (false).
- *
- * @typedef {{ name: string, defaultValue: number, boolean: boolean, unit: string | null, min: number | null, max: number | null, description: string | null }} ParameterInfo
  */
+export type ParameterInfo = {
+  name: string;
+  defaultValue: number;
+  boolean: boolean;
+  unit: string | null;
+  min: number | null;
+  max: number | null;
+  description: string | null;
+};
 
-/**
- * @param {string} raw the JSON string `model_parameter_metadata` returned
- * @returns {ParameterInfo[]}
- */
-export function parseParameters(raw) {
-  return JSON.parse(raw).map((/** @type {any} */ p) => ({
+/** @param raw the JSON string `model_parameter_metadata` returned */
+export function parseParameters(raw: string): ParameterInfo[] {
+  return JSON.parse(raw).map((p: any) => ({
     name: p.name,
     defaultValue: Number(p.defaultValue),
     // Rumoca reports a Boolean's declared start value as "true" or "false".

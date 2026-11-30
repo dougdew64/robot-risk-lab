@@ -16,18 +16,26 @@
 //      prediction. Passes become validation evidence in the model's dossier; a
 //      failure means the model must be revised.
 //
-// Plain JavaScript, shared by Node and (if wanted) the browser.
+// Shared by Node and (if wanted) the browser.
 
-import { generator } from "./sweep.js";
+import type { Assessment } from "./assessment.ts";
+import type { Evidence } from "./credibility.ts";
+import { generator } from "./sweep.ts";
 
-/**
- * @typedef {{ tolerance: number, unit?: string } | { exact: true }} KpiRule
- * @typedef {{
- *   owner: "insurer", name: string, version: string, example?: boolean, note: string,
- *   count: number, seedCommitment: string, kpis: Record<string, KpiRule>,
- * }} SpotCheckProtocol
- * @typedef {{ stoppingDistance: number, stoppingTime: number, contactSpeed: number, closestApproach: number, outcome: string }} Kpis
- */
+export type KpiRule = { tolerance: number; unit?: string } | { exact: true };
+export type SpotCheckProtocol = {
+  owner: "insurer";
+  name: string;
+  version: string;
+  example?: boolean;
+  note: string;
+  count: number;
+  seedCommitment: string;
+  kpis: Record<string, KpiRule>;
+};
+export type Kpis = { stoppingDistance: number; stoppingTime: number; contactSpeed: number; closestApproach: number; outcome: string };
+/** One KPI's comparison: the predicted and measured values, and whether they agree. */
+export type KpiComparison = { predicted: number | string; measured: number | string; difference?: number; pass: boolean };
 
 /** What the seed is hashed with, so a commitment can't be mistaken for another hash of the same text. */
 const COMMITMENT_PREFIX = "robot-risk-lab spot-check seed:";
@@ -35,11 +43,8 @@ const COMMITMENT_PREFIX = "robot-risk-lab spot-check seed:";
 /**
  * The commitment to a seed: the SHA-256 hash, in hexadecimal, of the seed
  * with a fixed prefix. Publishing it fixes the seed without revealing it.
- *
- * @param {string} seed
- * @returns {Promise<string>}
  */
-export async function commitment(seed) {
+export async function commitment(seed: string): Promise<string> {
   const bytes = new TextEncoder().encode(COMMITMENT_PREFIX + seed);
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -49,13 +54,8 @@ export async function commitment(seed) {
  * The runs a revealed seed selects for physical testing: `count` distinct run
  * numbers out of `runCount`, in ascending order. Throws if the seed doesn't
  * match the protocol's commitment.
- *
- * @param {SpotCheckProtocol} protocol
- * @param {number} runCount
- * @param {string} seed
- * @returns {Promise<number[]>}
  */
-export async function selectRuns(protocol, runCount, seed) {
+export async function selectRuns(protocol: SpotCheckProtocol, runCount: number, seed: string): Promise<number[]> {
   const hash = await commitment(seed);
   if (hash !== protocol.seedCommitment) throw new Error("the seed doesn't match the protocol's commitment");
   if (!(protocol.count > 0 && protocol.count <= runCount)) throw new Error(`can't select ${protocol.count} of ${runCount} runs`);
@@ -74,11 +74,9 @@ export async function selectRuns(protocol, runCount, seed) {
  * The KPIs of one run: what a physical test would measure, and what the
  * vendor predicts.
  *
- * @param {{ stoppingDistance: number, stoppingTime: number }} stopping from stoppingFacts
- * @param {import("./assessment.js").Assessment} assessment
- * @returns {Kpis}
+ * @param stopping from stoppingFacts
  */
-export function kpis(stopping, assessment) {
+export function kpis(stopping: { stoppingDistance: number; stoppingTime: number }, assessment: Assessment): Kpis {
   return {
     stoppingDistance: stopping.stoppingDistance,
     stoppingTime: stopping.stoppingTime,
@@ -92,22 +90,20 @@ export function kpis(stopping, assessment) {
  * Compares measured KPIs with predicted ones under the protocol's rules: a
  * numerical KPI passes if the difference is within its tolerance; an exact
  * one (such as the outcome category) must match.
- *
- * @param {Kpis} predicted
- * @param {Kpis} measured
- * @param {SpotCheckProtocol} protocol
- * @returns {{ pass: boolean, kpis: Record<string, { predicted: number | string, measured: number | string, difference?: number, pass: boolean }> }}
  */
-export function compareRun(predicted, measured, protocol) {
-  /** @type {Record<string, any>} */
-  const result = {};
+export function compareRun(
+  predicted: Kpis,
+  measured: Kpis,
+  protocol: SpotCheckProtocol,
+): { pass: boolean; kpis: Record<string, KpiComparison> } {
+  const result: Record<string, KpiComparison> = {};
   for (const [name, rule] of Object.entries(protocol.kpis)) {
-    const p = /** @type {any} */ (predicted)[name];
-    const m = /** @type {any} */ (measured)[name];
+    const p = predicted[name as keyof Kpis];
+    const m = measured[name as keyof Kpis];
     if (p === undefined || m === undefined) throw new Error(`the KPI ${name} is missing`);
     if ("exact" in rule) result[name] = { predicted: p, measured: m, pass: p === m };
     else {
-      const difference = m - p;
+      const difference = Number(m) - Number(p);
       // A difference exactly at the tolerance passes; allow for floating-point
       // rounding (2.1 - 2.0 is 0.10000000000000009).
       result[name] = { predicted: p, measured: m, difference, pass: Math.abs(difference) <= rule.tolerance + 1e-12 };
@@ -120,13 +116,15 @@ export function compareRun(predicted, measured, protocol) {
  * The evidence item a set of comparisons adds to a model's dossier, under
  * "evidence", with its validation points. Synthetic test data is marked as
  * such, and checkDossier won't let it support a validation level above 1.
- *
- * @param {{
- *   id: string, protocol: SpotCheckProtocol, plan: string, date: string, synthetic: boolean,
- *   points: { run: number, parameters: Record<string, number>, pass: boolean }[],
- * }} input
  */
-export function validationEvidence({ id, protocol, plan, date, synthetic, points }) {
+export function validationEvidence({ id, protocol, plan, date, synthetic, points }: {
+  id: string;
+  protocol: SpotCheckProtocol;
+  plan: string;
+  date: string;
+  synthetic: boolean;
+  points: { run: number; parameters: Record<string, number>; pass: boolean }[];
+}): Evidence {
   const passed = points.filter((p) => p.pass).length;
   return {
     id,

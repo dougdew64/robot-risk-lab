@@ -5,6 +5,10 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { ControllerExports, ControllerManifest } from "../src/cosim.ts";
+import type { Dossier, Standard } from "../src/credibility.ts";
+import type { Library } from "../src/study.ts";
+
 const root = fileURLToPath(new URL("../src/", import.meta.url));
 
 /**
@@ -13,14 +17,11 @@ const root = fileURLToPath(new URL("../src/", import.meta.url));
  * relative to src/models.
  * Files directly in src/models, such as EmergencyStop.mo, aren't packages and
  * aren't part of the library.
- *
- * @returns {Record<string, string>}
  */
-export function readLibrary() {
+export function readLibrary(): Library {
   const models = join(root, "models");
-  /** @type {Record<string, string>} */
-  const library = {};
-  const walk = (dir) => {
+  const library: Library = {};
+  const walk = (dir: string) => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
@@ -34,25 +35,24 @@ export function readLibrary() {
 }
 
 /** A controller's model description and compiled module, from src/controllers/<name>. */
-export async function readController(name) {
+export async function readController(name: string): Promise<{ manifest: ControllerManifest; controller: ControllerExports }> {
   const dir = join(root, "controllers", name);
   const manifest = JSON.parse(readFileSync(join(dir, "modelDescription.json"), "utf8"));
   const { instance } = await WebAssembly.instantiate(readFileSync(join(dir, "controller.wasm")));
-  return { manifest, controller: instance.exports };
+  // WebAssembly doesn't describe what a module exports, so TypeScript is told.
+  return { manifest, controller: instance.exports as unknown as ControllerExports };
 }
 
 /**
  * Every model dossier: the JSON files in a package's Resources/Dossiers folder
- * (see src/credibility.js).
- *
- * @returns {any[]}
+ * (see src/credibility.ts).
  */
-export function readDossiers() {
+export function readDossiers(): Dossier[] {
   const models = join(root, "models");
-  const dossiers = [];
+  const dossiers: Dossier[] = [];
   for (const pkg of readdirSync(models)) {
     const dir = join(models, pkg, "Resources", "Dossiers");
-    let names = [];
+    let names: string[] = [];
     try {
       names = readdirSync(dir);
     } catch {
@@ -64,6 +64,6 @@ export function readDossiers() {
 }
 
 /** NASA-STD-7009B's credibility factors and criticality matrix. */
-export function readStandard() {
+export function readStandard(): Standard {
   return JSON.parse(readFileSync(join(root, "credibility", "nasa-std-7009b.json"), "utf8"));
 }

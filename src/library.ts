@@ -2,9 +2,9 @@
 // package.order file inside a package folder of src/models (Modelica's standard layout), keyed by its path
 // relative to src/models, as registerLibrary and discoverCatalog expect.
 // Files directly in src/models, such as EmergencyStop.mo, aren't packages and
-// aren't included. Node reads the same files from disk (scripts/library.mjs).
+// aren't included. Node reads the same files from disk (scripts/library.ts).
 
-import { discoverCatalog } from "./study.js";
+import { discoverCatalog } from "./study.ts";
 
 const FILES = import.meta.glob<string>(["./models/*/**/*.mo", "./models/*/**/package.order"], {
   query: "?raw",
@@ -19,7 +19,7 @@ export const LIBRARY: Record<string, string> = Object.fromEntries(
 /** The robots and scenarios in the library, discovered from the models. */
 export const CATALOG = discoverCatalog(LIBRARY);
 
-/** Every model dossier: the JSON files in a package's Resources/Dossiers folder (see src/credibility.js). */
+/** Every model dossier: the JSON files in a package's Resources/Dossiers folder (see src/credibility.ts). */
 export const DOSSIERS = Object.values(
   import.meta.glob<unknown>("./models/*/Resources/Dossiers/*.json", { import: "default", eager: true }),
 );

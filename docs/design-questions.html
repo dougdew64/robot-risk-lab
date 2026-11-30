@@ -96,12 +96,12 @@ body driven by a controller in C, compiled to WebAssembly.</li>
 <li><a href="https://github.com/dougdew64/robot-risk-lab/tree/main/src/models/ExampleScenarios/"><code>src/models/ExampleScenarios/</code></a>: two
 example scenarios. In <code>PersonAhead</code>, a person stands in the robot&#39;s path. In <code>PersonStepsOut</code>, a
 person steps suddenly into it.</li>
-<li><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.js"><code>src/study.js</code></a>: composes a study as
+<li><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.ts"><code>src/study.ts</code></a>: composes a study as
 <code>model Study extends &lt;scenario&gt;(redeclare model RobotModel = &lt;robot&gt;); end Study;</code>.</li>
 </ul>
 <p>The mechanism is standard Modelica: the interface is a <code>partial model</code>, a robot <code>extends</code> it, and a
 scenario is a <code>partial model</code> holding the robot in a <code>replaceable model RobotModel</code> slot that a
-study fills with <code>redeclare</code>. Rumoca 0.10.4 supports all of this; <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/study.test.mjs"><code>tests/study.test.mjs</code></a>
+study fills with <code>redeclare</code>. Rumoca 0.10.4 supports all of this; <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/study.test.ts"><code>tests/study.test.ts</code></a>
 checks the results against closed-form answers.</p>
 <hr>
 <h2 id="1-how-detailed-is-the-interface">1. How detailed is the interface?</h2>
@@ -232,7 +232,7 @@ labelled as surrogates, never mixed into harm.</li>
 </tr>
 <tr>
 <td>Contact force and pressure from the measurements, closest approach, outcome category</td>
-<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/assessment.js"><code>src/assessment.js</code></a></td>
+<td><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/assessment.ts"><code>src/assessment.ts</code></a></td>
 <td>criteria computed from dummy readings, such as HIC from accelerations</td>
 </tr>
 <tr>
@@ -251,7 +251,7 @@ separate document from its test protocols.</li>
 Acceptable/Marginal boundary is the limit itself, and a value on a boundary gets the better rating.</li>
 <li>A run without contact whose closest approach is 0.5 m or less is a near miss (a placeholder
 threshold). Safety-layer interventions are read from <code>robot.t_safetyTrip</code>, when the robot has one.</li>
-<li>The page shows each run&#39;s assessment, with a placeholder notice. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/assessment.test.mjs"><code>tests/assessment.test.mjs</code></a>
+<li>The page shows each run&#39;s assessment, with a placeholder notice. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/assessment.test.ts"><code>tests/assessment.test.ts</code></a>
 checks the arithmetic against hand calculations.</li>
 </ul>
 <p><strong>Open.</strong></p>
@@ -322,7 +322,7 @@ same plan format.</p>
 protective field that stops the robot in time at 1.5 m/s fails at 2 m/s. Faults also become sweep
 dimensions (navigation working or failed), and sweeps should search for the worst cases, not only
 sample typical ones, because autonomy tends to fail in rare situations.</p>
-<p><strong>Implemented.</strong> <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/sweep.js"><code>src/sweep.js</code></a>, shared by the browser and Node.</p>
+<p><strong>Implemented.</strong> <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/sweep.ts"><code>src/sweep.ts</code></a>, shared by the browser and Node.</p>
 <table>
 <thead>
 <tr>
@@ -363,7 +363,7 @@ Node.</li>
 <li>Every run is assessed (question 2) and the results summarized: outcome counts, body-region
 ratings, the worst contact, near misses and safety-layer interventions.</li>
 <li>Run a plan with <code>npm run sweep -- src/plans/ExampleStudy.grid.json</code>, or in the demo page&#39;s &quot;Study
-plans&quot; section. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/sweep.test.mjs"><code>tests/sweep.test.mjs</code></a> checks the expansion, the
+plans&quot; section. <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/sweep.test.ts"><code>tests/sweep.test.ts</code></a> checks the expansion, the
 ownership rules and spot runs against hand calculations.</li>
 </ul>
 <p><strong>Open.</strong></p>
@@ -384,7 +384,7 @@ robot&#39;s fleet management system.</li>
 <p><strong>Status: implemented, in four stages.</strong> Stage 1 is done: NASA-STD-7009B has been read, and
 its definitions are recorded in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility/nasa-std-7009b.json"><code>src/credibility/nasa-std-7009b.json</code></a>.
 Stage 2 is done: robot models can have a dossier with their capability assessment, checked by
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.js"><code>src/credibility.js</code></a>, with an example for <code>TwoLayerAMR</code>. Stage 3 is done:
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.ts"><code>src/credibility.ts</code></a>, with an example for <code>TwoLayerAMR</code>. Stage 3 is done:
 an insurer&#39;s contexts of use set thresholds, study plans carry results assessments, and results
 come with a credibility report (levels against thresholds, gaps, placards, disclosure).
 Stage 4 is done: spot checks select runs at random from a committed seed, compare measurements with
@@ -505,7 +505,7 @@ contributors.</p>
 splitting a package across files and folders (<code>package.mo</code> files and <code>within</code> clauses), as the
 Modelica Standard Library does, with a <code>package.order</code> file giving each package&#39;s order. Rumoca
 supports it: the files are registered once with <code>sync_workspace_sources</code> (<code>registerLibrary</code> in
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.js"><code>src/study.js</code></a>), after which simulation, parameter listing and stepped sessions
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.ts"><code>src/study.ts</code></a>), after which simulation, parameter listing and stepped sessions
 can all use them, and a study needs only its own few lines. Registering once is about 2.4 times
 faster per run than passing the files with every call.</li>
 <li><strong>Versioning: Modelica&#39;s own annotations, with semantic versioning. Implemented.</strong> Each package declares its
@@ -521,7 +521,7 @@ a partial model with a <code>RobotModel</code> slot is a scenario; titles come f
 Properties for this project are in a <em>vendor annotation</em>, the Modelica standard&#39;s place for
 tool-specific information: <code>annotation(__RiskLab(controller = &quot;...&quot;))</code> on a robot driven by a
 controller, and <code>annotation(__RiskLab(bodyRegion = &quot;...&quot;))</code> on a scenario. Discovery
-(<code>discoverCatalog</code> in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.js"><code>src/study.js</code></a>) reads each class file&#39;s source: Rumoca&#39;s
+(<code>discoverCatalog</code> in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/study.ts"><code>src/study.ts</code></a>) reads each class file&#39;s source: Rumoca&#39;s
 <code>list_classes</code> lists classes, but doesn&#39;t report what a class extends or its annotations.</li>
 <li><strong>Contributions live in their own repositories.</strong> (Applies once there are real contributors; the
 example packages stay here.) Like most Modelica libraries, vendors&#39; and

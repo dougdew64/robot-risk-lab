@@ -161,7 +161,7 @@ The open design questions, and the precedent each one draws on, are tracked in
   - `ControlledAMR` is only the robot's body. Its decisions come from the same two layers written
     in C, compiled to WebAssembly
     ([`src/controllers/ExampleTwoLayer/`](src/controllers/ExampleTwoLayer/)), and run as a
-    co-simulation by [`src/cosim.js`](src/cosim.js).
+    co-simulation by [`src/cosim.ts`](src/cosim.ts).
 - [`src/models/ExampleScenarios/`](src/models/ExampleScenarios/) — example
   scenarios, standing in for an insurer's tests:
   - `PersonAhead`: a person stands in the robot's path.
@@ -170,18 +170,18 @@ The open design questions, and the precedent each one draws on, are tracked in
 
   Each records the robot's speed and energy if it reaches the person, and ends the run once the
   robot has stopped.
-- [`src/study.js`](src/study.js) composes a **study**, one robot placed into one scenario, as a
+- [`src/study.ts`](src/study.ts) composes a **study**, one robot placed into one scenario, as a
   two-line Modelica model generated on demand.
 - The page lets you choose a robot and a scenario, builds its form from the parameters those models
   declare, simulates the study with Rumoca in a Web Worker, and reports the stopping distance and
   whether, and how hard, the robot reaches the person.
-- **Assessment, following IIHS:** scenarios measure, and [`src/assessment.js`](src/assessment.js)
+- **Assessment, following IIHS:** scenarios measure, and [`src/assessment.ts`](src/assessment.ts)
   rates. Each run is classified as avoided, mitigated or not mitigated. A contact's peak force and
   pressure are computed with ISO/TS 15066's body-region method and rated Good, Acceptable, Marginal
   or Poor against versioned rating guidelines. Near misses are recorded separately, as a surrogate.
   **The body-region values and limits are placeholders:** the project doesn't have the standard's
   text, and applying its method to mobile robots is an extrapolation.
-- **Study plans:** [`src/sweep.js`](src/sweep.js) runs a study many times. The insurer's, vendor's
+- **Study plans:** [`src/sweep.ts`](src/sweep.ts) runs a study many times. The insurer's, vendor's
   and operator's files ([`src/plans/`](src/plans/)) each state their own uncertainties, in
   OpenSCENARIO's distribution vocabulary, and each owner may set only its own parameters. Plans run
   as a grid or as seeded random samples, in the demo page or with `npm run sweep`, and every run is

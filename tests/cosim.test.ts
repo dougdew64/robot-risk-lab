@@ -3,7 +3,7 @@
 // (ExampleRobots.ControlledAMR) run by Rumoca's steppable session.
 //
 // The same two layers are also written entirely in Modelica
-// (ExampleRobots.TwoLayerAMR), with closed-form answers in study.test.mjs.
+// (ExampleRobots.TwoLayerAMR), with closed-form answers in study.test.ts.
 // The C controller acts only every T = 10 ms, so it notices events up to one
 // period late and acts on them up to one period late. These tests check the
 // two versions agree to within what that sampling explains, and check one
@@ -14,10 +14,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
-import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.js";
-import { composeStudy, discoverCatalog, registerLibrary } from "../src/study.js";
-import { readLibrary } from "../scripts/library.mjs";
-import { CONTROLLER_PREFIX, controllerInputs, controllerPeriod, controllerPlant, fmi3, runCoSimulation } from "../src/cosim.js";
+import { finalValue, parseSimulation, stoppingFacts } from "../src/simulation.ts";
+import { composeStudy, discoverCatalog, registerLibrary } from "../src/study.ts";
+import { readLibrary } from "../scripts/library.ts";
+import {
+  CONTROLLER_PREFIX, controllerInputs, controllerPeriod, controllerPlant, fmi3, runCoSimulation,
+  type ControllerExports, type ControllerManifest,
+} from "../src/cosim.ts";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
@@ -29,13 +32,14 @@ registerLibrary(rumoca, library);
 const CATALOG = discoverCatalog(library);
 
 const controllerDir = new URL("../src/controllers/ExampleTwoLayer/", import.meta.url);
-const manifest = JSON.parse(readFileSync(new URL("modelDescription.json", controllerDir), "utf8"));
+const manifest: ControllerManifest = JSON.parse(readFileSync(new URL("modelDescription.json", controllerDir), "utf8"));
 const { instance } = await WebAssembly.instantiate(readFileSync(new URL("controller.wasm", controllerDir)));
-const controller = /** @type {any} */ (instance.exports);
+// WebAssembly doesn't describe what a module exports, so TypeScript is told.
+const controller = instance.exports as unknown as ControllerExports;
 const T = controllerPeriod(manifest);
 
 /** Runs the C controller with the plant in `scenario`. Overrides use the all-Modelica robot's names. */
-function cosim(scenario, overrides = {}) {
+function cosim(scenario: string, overrides: Record<string, number> = {}) {
   const { source, model } = composeStudy(
     { scenario, robot: controllerPlant(manifest) },
     { inputs: controllerInputs(manifest) },
@@ -52,17 +56,17 @@ function cosim(scenario, overrides = {}) {
 }
 
 /** Runs the all-Modelica two-layer robot in `scenario`. */
-function modelica(scenario, overrides = {}) {
+function modelica(scenario: string, overrides: Record<string, number> = {}) {
   const { source, model } = composeStudy({ scenario, robot: "ExampleRobots.TwoLayerAMR" });
   return parseSimulation(rumoca.simulate_model(source, model, 60, 0.001, "auto", JSON.stringify(overrides)));
 }
 
-function close(actual, expected, tolerance, what) {
+function close(actual: number, expected: number, tolerance: number, what: string) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: ${actual}, expected ${expected} ± ${tolerance}`);
 }
 
 const NEVER = 1e9;
-const CASES = [
+const CASES: [string, string, Record<string, number>][] = [
   ["person standing 6 m ahead", "ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 1.5 }],
   ["… with a navigation fault", "ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 1.5, "robot.navFault": 1 }],
   ["… at 2 m/s", "ExampleScenarios.PersonAhead", { personDistance: 6, "robot.speedLimit": 2, "robot.navFault": 1 }],
@@ -130,7 +134,7 @@ test("the controller's WebAssembly exports FMI 3.0's co-simulation functions", (
 
 test("the controller follows FMI 3.0's calling sequence, addressed by value references", () => {
   const fmu = fmi3(controller);
-  const vr = (name) => manifest.ModelVariables.find((v) => v.name === name).valueReference;
+  const vr = (name: string) => manifest.ModelVariables.find((v) => v.name === name)!.valueReference;
   fmu.instantiate();
   fmu.enterInitializationMode(0);
   // Every parameter's start value in the model description matches the C code.
@@ -169,7 +173,7 @@ test("a controller's study can list its parameters, with the controller's comman
     { scenario: "ExampleScenarios.PersonStepsOut", robot: controllerPlant(manifest) },
     { inputs: controllerInputs(manifest), holdInputsAtZero: true },
   );
-  const names = JSON.parse(rumoca.model_parameter_metadata(source, model)).map((p) => p.name);
+  const names = JSON.parse(rumoca.model_parameter_metadata(source, model)).map((p: { name: string }) => p.name);
   assert.ok(names.includes("robot.m") && names.includes("stepOutGap"), names.join(", "));
 });
 

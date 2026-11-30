@@ -2,8 +2,8 @@
 // operator's files they refer to (including the insurer's contexts of use). Vite gathers every JSON file in this folder
 // at build time; a plan names its three files by path, relative to here.
 
-import type { InsurerFile, OperatorFile, StudyPlan, VendorFile } from "../sweep.js";
-import type { ContextsFile } from "../credibility.js";
+import type { InsurerFile, OperatorFile, StudyPlan, VendorFile } from "../sweep.ts";
+import type { ContextsFile } from "../credibility.ts";
 
 const FILES = import.meta.glob<unknown>("./**/*.json", { import: "default", eager: true });
 

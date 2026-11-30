@@ -3,15 +3,15 @@
 // chosen models declare, so it works for any robot and scenario in the catalog.
 
 import { useEffect, useRef, useState } from "react";
-import { finalValue, parseSimulation, stoppingFacts } from "./simulation.js";
-import { RUN_CONTROL_PARAMETERS, checkVersions, composeStudy, parseParameters, type ParameterInfo } from "./study.js";
+import { finalValue, parseSimulation, stoppingFacts } from "./simulation.ts";
+import { RUN_CONTROL_PARAMETERS, checkVersions, composeStudy, parseParameters, type ParameterInfo } from "./study.ts";
 import { CATALOG, DOSSIERS, LIBRARY } from "./library";
-import { capabilityProfile, dossiersByModel, type Dossier, type Standard, credibilityReport } from "./credibility.js";
+import { capabilityProfile, dossiersByModel, type Dossier, type Standard, credibilityReport } from "./credibility.ts";
 import standardJson from "./credibility/nasa-std-7009b.json";
-import { controllerInputs, controllerParameters } from "./cosim.js";
+import { controllerInputs, controllerParameters } from "./cosim.ts";
 import { CONTROLLERS } from "./controllers";
 import { PLANS } from "./plans";
-import { assess, robotProperties, type Assessment } from "./assessment.js";
+import { assess, robotProperties, type Assessment } from "./assessment.ts";
 import bodyRegions from "./assessment/body-regions.json";
 import ratingGuidelines from "./assessment/rating-guidelines.json";
 import type { WorkerMessage, WorkerRequest } from "./rumoca.worker";
@@ -38,7 +38,7 @@ const MAX_DURATION = 60;
 
 type Choice = { robot: string; scenario: string };
 
-type SweepSummary = ReturnType<typeof import("./sweep.js").summarize>;
+type SweepSummary = ReturnType<typeof import("./sweep.ts").summarize>;
 type CredibilityReport = ReturnType<typeof credibilityReport>;
 type Sweep =
   | { kind: "idle" }

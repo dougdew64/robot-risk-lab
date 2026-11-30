@@ -7,10 +7,10 @@
 
 import { writeFileSync } from "node:fs";
 
-import { readDossiers, readStandard } from "./library.mjs";
-import { bodyRegions, guidelines, preparePlan } from "./plan.mjs";
-import { expandPlan, plannedRobotParameters, runPlan, summarize } from "../src/sweep.js";
-import { credibilityReport, dossiersByModel } from "../src/credibility.js";
+import { readDossiers, readStandard } from "./library.ts";
+import { bodyRegions, guidelines, preparePlan } from "./plan.ts";
+import { expandPlan, plannedRobotParameters, runPlan, summarize, type OperatorFile, type VendorFile } from "../src/sweep.ts";
+import { credibilityReport, dossiersByModel } from "../src/credibility.ts";
 
 const args = process.argv.slice(2);
 const planPath = args.find((a) => !a.startsWith("--"));
@@ -70,7 +70,7 @@ if (credibility) {
   const colour = { G: "green", Y: "yellow", R: "red" }[credibility.criticality];
   console.log(`\ncredibility (NASA-STD-7009B), context of use: ${credibility.contextOfUse} ` +
     `(consequence ${credibility.context.decisionConsequence}, influence ${credibility.context.modelInfluence}: ${colour})`);
-  for (const [label, factors] of [["capability", credibility.capability], ["results", credibility.results]]) {
+  for (const [label, factors] of [["capability", credibility.capability], ["results", credibility.results]] as const) {
     console.log(`  ${label}: ` + factors.map((f) => `${f.name.replace("M&S ", "")} ${f.level}/${f.threshold}${f.meets ? "" : " GAP"}`).join("; "));
   }
   for (const p of credibility.problems) console.log(`  problem: ${p}`);
@@ -83,7 +83,11 @@ if (outPath) {
 }
 
 /** The varied parameters of a run, for printing. */
-function pick(overrides, scenarioNames, { vendor, operator }) {
+function pick(
+  overrides: Record<string, number>,
+  scenarioNames: string[],
+  { vendor, operator }: { vendor: VendorFile; operator: OperatorFile },
+): Record<string, number> {
   const names = [...scenarioNames, ...Object.keys(vendor.specifications).map((n) => `robot.${n}`),
     ...Object.keys(operator.configuration).map((n) => `robot.${n}`)];
   return Object.fromEntries(names.map((n) => [n, +overrides[n].toFixed(3)]));

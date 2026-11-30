@@ -1,5 +1,5 @@
 // Spot checks: verifying a vendor's model against physical tests, after Euro
-// NCAP's virtual testing (src/spotcheck.js; docs/credibility.html).
+// NCAP's virtual testing (src/spotcheck.ts; docs/credibility.html).
 //
 //   npm run spotcheck -- predict <plan.json> --out <predictions.json>
 //       The vendor: predict every run of the plan, with the versions used.
@@ -17,33 +17,47 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { assess, robotProperties } from "../src/assessment.js";
-import { stoppingFacts } from "../src/simulation.js";
-import { compareRun, kpis, selectRuns, validationEvidence } from "../src/spotcheck.js";
-import { expandPlan, generator } from "../src/sweep.js";
-import { bodyRegions, guidelines, preparePlan, read } from "./plan.mjs";
+import { assess, robotProperties } from "../src/assessment.ts";
+import { stoppingFacts } from "../src/simulation.ts";
+import { compareRun, kpis, selectRuns, validationEvidence, type Kpis, type SpotCheckProtocol } from "../src/spotcheck.ts";
+import { expandPlan, generator } from "../src/sweep.ts";
+import { bodyRegions, guidelines, preparePlan, read } from "./plan.ts";
+
+/** The files this tool reads and writes (see src/plans/spotchecks/ for examples). */
+type Run = { run: number; parameters: Record<string, number> };
+type Predictions = {
+  plan: string;
+  model: string;
+  versions: { packages: Record<string, string>; controller: string | null };
+  predictions: (Run & { kpis: Kpis })[];
+};
+type Selection = { plan: string; runs: Run[] };
+type Physical = { synthetic?: boolean; measurements: (Run & { kpis: Kpis })[] };
+/** How the hypothetical "real" robot differs: each parameter scaled, then shifted. */
+type Truth = Record<string, { scale?: number; add?: number }>;
+type Prepared = Awaited<ReturnType<typeof preparePlan>>;
 
 const [command, ...rest] = process.argv.slice(2);
 const positional = rest.filter((a, i) => !a.startsWith("--") && !rest[i - 1]?.startsWith("--"));
-const option = (name) => {
+const option = (name: string): string | undefined => {
   const i = rest.indexOf(`--${name}`);
   return i >= 0 ? rest[i + 1] : undefined;
 };
-const required = (value, what) => {
+const required = <T>(value: T | undefined, what: string): T => {
   if (value === undefined) {
-    console.error(`missing ${what}; see the usage at the top of scripts/spotcheck.mjs`);
+    console.error(`missing ${what}; see the usage at the top of scripts/spotcheck.ts`);
     process.exit(2);
   }
   return value;
 };
-const write = (path, data) => {
+const write = (path: string, data: unknown) => {
   writeFileSync(path, JSON.stringify(data, null, 2) + "\n");
   console.log(`written to ${path}`);
 };
-const sha256 = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
+const sha256 = (path: string) => createHash("sha256").update(readFileSync(path)).digest("hex");
 
 /** Simulates and assesses one run of a prepared plan, returning its KPIs. */
-function measure(prepared, overrides) {
+function measure(prepared: Prepared, overrides: Record<string, number>): Kpis {
   const run = prepared.simulate(overrides);
   const assessment = assess(run, { bodyRegion: prepared.scenario.bodyRegion, robot: robotProperties(overrides) }, bodyRegions, guidelines);
   return kpis(stoppingFacts(run, "robot."), assessment);
@@ -63,8 +77,8 @@ if (command === "predict") {
   });
 } else if (command === "select") {
   const predictionsPath = required(positional[0], "the predictions");
-  const predictions = read(predictionsPath);
-  const protocol = read(required(option("protocol"), "--protocol"));
+  const predictions: Predictions = read(predictionsPath);
+  const protocol: SpotCheckProtocol = read(required(option("protocol"), "--protocol"));
   const seed = required(option("seed"), "--seed");
   const selected = await selectRuns(protocol, predictions.predictions.length, seed);
   write(required(option("out"), "--out"), {
@@ -77,13 +91,13 @@ if (command === "predict") {
     runs: selected.map((run) => ({ run, parameters: predictions.predictions[run].parameters })),
   });
 } else if (command === "synthesize") {
-  const selection = read(required(positional[0], "the selection"));
-  const truth = JSON.parse(required(option("truth"), "--truth"));
+  const selection: Selection = read(required(positional[0], "the selection"));
+  const truth: Truth = JSON.parse(required(option("truth"), "--truth"));
   const noiseSeed = Number(option("noise") ?? 1);
   const prepared = await preparePlan(selection.plan);
   const random = generator(noiseSeed);
   // Normal noise (Box-Muller), as a measurement would have.
-  const noise = (sd) => sd * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+  const noise = (sd: number) => sd * Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
   const NOISE = { stoppingDistance: 0.01, stoppingTime: 0.01, contactSpeed: 0.02, closestApproach: 0.01 };
   const measurements = selection.runs.map(({ run, parameters }) => {
     const real = { ...parameters };
@@ -93,7 +107,9 @@ if (command === "predict") {
     }
     const exact = measure(prepared, real);
     const measured = { ...exact };
-    for (const [kpi, sd] of Object.entries(NOISE)) measured[kpi] = Math.max(0, exact[kpi] + noise(sd));
+    for (const [kpi, sd] of Object.entries(NOISE) as [keyof typeof NOISE, number][]) {
+      measured[kpi] = Math.max(0, exact[kpi] + noise(sd));
+    }
     return { run, parameters, kpis: measured };
   });
   write(required(option("out"), "--out"), {
@@ -105,9 +121,9 @@ if (command === "predict") {
     measurements,
   });
 } else if (command === "compare") {
-  const predictions = read(required(positional[0], "the predictions"));
-  const physical = read(required(positional[1], "the physical measurements"));
-  const protocol = read(required(option("protocol"), "--protocol"));
+  const predictions: Predictions = read(required(positional[0], "the predictions"));
+  const physical: Physical = read(required(positional[1], "the physical measurements"));
+  const protocol: SpotCheckProtocol = read(required(option("protocol"), "--protocol"));
   // The predictions must come from the model as it is now.
   const prepared = await preparePlan(predictions.plan);
   if (JSON.stringify(prepared.versions) !== JSON.stringify(predictions.versions.packages) ||
@@ -141,6 +157,6 @@ if (command === "predict") {
     evidence,
   });
 } else {
-  console.error("usage: npm run spotcheck -- predict | select | synthesize | compare (see scripts/spotcheck.mjs)");
+  console.error("usage: npm run spotcheck -- predict | select | synthesize | compare (see scripts/spotcheck.ts)");
   process.exit(2);
 }

@@ -1,5 +1,5 @@
 // The assessment: measurements from a run turned into contact forces, ratings,
-// outcome categories and near-miss measures (src/assessment.js). The body
+// outcome categories and near-miss measures (src/assessment.ts). The body
 // region values and limits are PLACEHOLDERS; these tests check the method and
 // the arithmetic, not the numbers' fitness.
 
@@ -8,10 +8,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import * as rumoca from "@cognipilot/rumoca";
-import { parseSimulation } from "../src/simulation.js";
-import { composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.js";
-import { readLibrary } from "../scripts/library.mjs";
-import { assess, peakContactForce, permissibleSpeed, rate, robotProperties, worst } from "../src/assessment.js";
+import { parseSimulation } from "../src/simulation.ts";
+import { composeStudy, discoverCatalog, parseParameters, registerLibrary } from "../src/study.ts";
+import { readLibrary } from "../scripts/library.ts";
+import { assess, peakContactForce, permissibleSpeed, rate, robotProperties, worst } from "../src/assessment.ts";
 
 const wasm = new URL("rumoca_bind_wasm_bg.wasm", import.meta.resolve("@cognipilot/rumoca"));
 rumoca.initSync({ module: readFileSync(wasm) });
@@ -26,7 +26,7 @@ const bodyRegions = JSON.parse(readFileSync(new URL("body-regions.json", assessm
 const guidelines = JSON.parse(readFileSync(new URL("rating-guidelines.json", assessmentDir), "utf8"));
 
 /** Runs a study and assesses it, using the models' defaults plus `overrides`. */
-function runAndAssess(robot, scenario, overrides = {}) {
+function runAndAssess(robot: string, scenario: string, overrides: Record<string, number> = {}) {
   const { source, model } = composeStudy({ robot, scenario });
   const defaults = Object.fromEntries(
     parseParameters(rumoca.model_parameter_metadata(source, model)).map((p) => [p.name, p.defaultValue]),
@@ -36,7 +36,7 @@ function runAndAssess(robot, scenario, overrides = {}) {
   return assess(run, { bodyRegion, robot: robotProperties({ ...defaults, ...overrides }) }, bodyRegions, guidelines);
 }
 
-function close(actual, expected, tolerance, what) {
+function close(actual: number, expected: number, tolerance: number, what: string) {
   assert.ok(Math.abs(actual - expected) <= tolerance, `${what}: ${actual}, expected ${expected} ± ${tolerance}`);
 }
 
@@ -66,7 +66,7 @@ test("ratings follow IIHS-style boundaries: a value on a boundary gets the bette
 
 test("a heavy robot reaching a person after braking: contact, mitigated, rated by its worst measure", () => {
   // SimpleAMR (1400 kg, 2 m/s) and a person 1 m ahead: contact at sqrt(2.4) m/s
-  // (study.test.mjs). Peak force = sqrt(2.4) * sqrt(mu * k) = 2089 N, over 1.2
+  // (study.test.ts). Peak force = sqrt(2.4) * sqrt(mu * k) = 2089 N, over 1.2
   // times the 400 N placeholder limit: Poor. Pressure = 2089 / 0.01 m^2 =
   // 208.9 kPa, about 0.1 of the 2 MPa limit: Good. The region gets the worse.
   const a = runAndAssess("ExampleRobots.SimpleAMR", "ExampleScenarios.PersonAhead");
@@ -90,7 +90,7 @@ test("contact at full speed is not mitigated", () => {
 });
 
 test("a near miss: the safety layer stops the robot 0.09 m short, a surrogate recorded apart from harm", () => {
-  // TwoLayerAMR, navigation fault, person 6 m ahead (study.test.mjs): stops 0.0875 m short.
+  // TwoLayerAMR, navigation fault, person 6 m ahead (study.test.ts): stops 0.0875 m short.
   const a = runAndAssess("ExampleRobots.TwoLayerAMR", "ExampleScenarios.PersonAhead", {
     personDistance: 6,
     "robot.navFault": 1,

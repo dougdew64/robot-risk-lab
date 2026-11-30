@@ -4,8 +4,8 @@
 //   describe:   list a model's tunable parameters (names, units, defaults, ...)
 //   simulate:   run a model and return the raw result
 //   cosimulate: run a model as a co-simulation with a robot controller
-//               compiled to WebAssembly (see src/cosim.js)
-//   sweep:      run a study plan, assessing every run (see src/sweep.js),
+//               compiled to WebAssembly (see src/cosim.ts)
+//   sweep:      run a study plan, assessing every run (see src/sweep.ts),
 //               reporting progress as it goes
 // Each request carries an id, and its reply carries the same id, so the page
 // can tell which request a reply answers.
@@ -16,12 +16,12 @@ import init, {
   simulate_model,
   sync_workspace_sources,
 } from "@cognipilot/rumoca";
-import { controllerParameters, runCoSimulation, type ControllerExports } from "./cosim.js";
-import { parseSimulation, runToJson } from "./simulation.js";
-import { checkVersions, parseParameters, registerLibrary } from "./study.js";
+import { controllerParameters, runCoSimulation, type ControllerExports } from "./cosim.ts";
+import { parseSimulation, runToJson } from "./simulation.ts";
+import { checkVersions, parseParameters, registerLibrary } from "./study.ts";
 import { DOSSIERS, LIBRARY } from "./library";
-import { expandPlan, plannedRobotParameters, runPlan, summarize } from "./sweep.js";
-import { credibilityReport, dossiersByModel, type Dossier, type Standard } from "./credibility.js";
+import { expandPlan, plannedRobotParameters, runPlan, summarize } from "./sweep.ts";
+import { credibilityReport, dossiersByModel, type Dossier, type Standard } from "./credibility.ts";
 import standard from "./credibility/nasa-std-7009b.json";
 import { CONTROLLERS } from "./controllers";
 import { planFiles } from "./plans";

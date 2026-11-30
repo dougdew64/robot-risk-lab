@@ -1,6 +1,6 @@
 // Drives the page the way a person does: set the inputs, click Simulate, read
 // the answer. The expected numbers are the closed form in EmergencyStop.mo, the
-// same oracle tests/smoke.test.mjs uses in Node, so this checks that the worker,
+// same oracle tests/smoke.test.ts uses in Node, so this checks that the worker,
 // the WebAssembly load and the page's reading of the result all hold up in a
 // real browser.
 
@@ -91,7 +91,7 @@ test("the two-layer robot: navigation brakes, then the safety layer takes over w
   await expect(page.getByLabel("Safety: protective field length (m)")).toHaveValue("0.8");
   await page.getByRole("button", { name: "Simulate" }).click();
 
-  // Closed form in tests/study.test.mjs: safety trip at 1 + 1.5 - sqrt(0.85) = 1.58 s.
+  // Closed form in tests/study.test.ts: safety trip at 1 + 1.5 - sqrt(0.85) = 1.58 s.
   await expect(page.getByText("Navigation began braking")).toHaveText("Navigation began braking at 1.00 s.");
   await expect(page.getByText("protective field was violated")).toContainText("at 1.58 s");
   await expect(page.getByText("Stops before reaching the person")).toHaveText(
@@ -130,7 +130,7 @@ test("a robot whose controller is C compiled to WebAssembly runs in the browser"
   await page.getByLabel("Navigation: inject a perception fault").check();
   await page.getByRole("button", { name: "Simulate" }).click();
 
-  // Sampled every 10 ms (tests/cosim.test.mjs): the person steps out 1.5 m
+  // Sampled every 10 ms (tests/cosim.test.ts): the person steps out 1.5 m
   // ahead at t = 1 s; the first sample with the gap within 0.8 m is 1.47 s;
   // braking from 1.57 s, 0.855 m after the step-out, then 0.5625 m more:
   // 1.5 - 1.4175 = 0.0825 m short.
@@ -144,7 +144,7 @@ test("each run is assessed: outcome, harm ratings and near-miss measures, marked
   await page.goto("/");
   await page.getByRole("button", { name: "Simulate" }).click();
 
-  // SimpleAMR reaches the person 1 m ahead at 1.55 m/s (tests/assessment.test.mjs):
+  // SimpleAMR reaches the person 1 m ahead at 1.55 m/s (tests/assessment.test.ts):
   // peak force 2089 N against a 400 N placeholder limit: Poor; pressure Good.
   await expect(page.getByText("Outcome:")).toHaveText("Outcome: Mitigated: contact, after slowing down.");
   await expect(page.getByText("Contact with the lower leg")).toContainText("peak force 2089 N (Poor)");
@@ -162,7 +162,7 @@ test("a near miss is reported as a surrogate measure", async ({ page }) => {
   await page.getByLabel("Navigation: inject a perception fault").check();
   await page.getByRole("button", { name: "Simulate" }).click();
 
-  // The safety layer alone stops the robot 0.0875 m short (tests/study.test.mjs).
+  // The safety layer alone stops the robot 0.0875 m short (tests/study.test.ts).
   await expect(page.getByText("Outcome:")).toHaveText("Outcome: Avoided: no contact.");
   await expect(page.getByText("Near-miss measures")).toHaveText(
     "Near-miss measures (a surrogate, kept apart from harm): closest approach 0.09 m, a near miss; safety-layer interventions: 1.",
@@ -175,7 +175,7 @@ test("a study plan runs in the browser and gives the same summary as in Node", a
   await page.getByRole("combobox", { name: "Study plan" }).selectOption("ExampleStudy.grid");
   await page.getByRole("button", { name: "Run study plan" }).click();
 
-  // The same plan run by `npm run sweep` (and tests/sweep.test.mjs).
+  // The same plan run by `npm run sweep` (and tests/sweep.test.ts).
   await expect(page.locator("p", { hasText: "66 runs." })).toContainText(
     "Avoided: 60 (91%). Mitigated: 6 (9%). Not mitigated: 0 (0%).",
   );
@@ -194,7 +194,7 @@ test("a study plan's results come with a credibility report", async ({ page }) =
   await page.getByRole("combobox", { name: "Study plan" }).selectOption("ExampleStudy.grid");
   await page.getByRole("button", { name: "Run study plan" }).click();
 
-  // The same report as tests/credibility.test.mjs.
+  // The same report as tests/credibility.test.ts.
   await expect(page.locator("p", { hasText: "Context of use:" })).toContainText("criticality yellow");
   await expect(page.getByText("factors fall short of their thresholds")).toHaveText(
     "3 of 11 factors fall short of their thresholds.",

@@ -4,7 +4,7 @@
 // FMI 3.0's co-simulation functions; `?url` makes Vite copy the .wasm into the
 // built site and give its address, so the worker can fetch it.
 
-import type { ControllerManifest } from "../cosim.js";
+import type { ControllerManifest } from "../cosim.ts";
 import exampleTwoLayerManifest from "./ExampleTwoLayer/modelDescription.json";
 import exampleTwoLayerWasm from "./ExampleTwoLayer/controller.wasm?url";
 

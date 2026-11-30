@@ -259,8 +259,8 @@ travels with the package: for example
 <td>NASA-STD-7009B&#39;s five capability factors, each with a level from 0 to 4, the evidence it cites, and a rationale; who assessed it, and whether independently</td>
 </tr>
 </tbody></table>
-<p><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.js"><code>src/credibility.js</code></a> checks every dossier
-(<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/credibility.test.mjs"><code>tests/credibility.test.mjs</code></a>):</p>
+<p><a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.ts"><code>src/credibility.ts</code></a> checks every dossier
+(<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/credibility.test.ts"><code>tests/credibility.test.ts</code></a>):</p>
 <ul>
 <li>it describes a robot in the library, at its current package version, and, for a robot driven by a
 controller, the controller&#39;s current version, so an update to either can&#39;t silently leave an old
@@ -343,7 +343,7 @@ no required levels.</p>
 with a level and rationale, stated by whoever runs the study (see
 <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/plans/ExampleStudy.grid.json"><code>src/plans/ExampleStudy.grid.json</code></a>).</p>
 <p><strong>Claims are checked against the study itself</strong> (<code>checkResultsAssessment</code> in
-<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.js"><code>src/credibility.js</code></a>), following the standard&#39;s definitions:</p>
+<a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/credibility.ts"><code>src/credibility.ts</code></a>), following the standard&#39;s definitions:</p>
 <ul>
 <li>Use Assessment 3 needs every robot parameter the plan sets within the dossier&#39;s <em>verified</em> ranges,
 and 4 within its <em>validated</em> ranges;</li>
@@ -383,8 +383,8 @@ exactly), how many runs are checked (5), and a <strong>commitment</strong> to th
 them: the seed&#39;s SHA-256 hash. Publishing the hash fixes the seed without revealing it, so the
 insurer can&#39;t change it after seeing the predictions, and the vendor can&#39;t know in advance which
 predictions will be checked. This is design question 5c&#39;s private sample.</p>
-<p><strong>The workflow</strong> (<code>npm run spotcheck</code>, <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/scripts/spotcheck.mjs"><code>scripts/spotcheck.mjs</code></a>, with the
-logic in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/spotcheck.js"><code>src/spotcheck.js</code></a>):</p>
+<p><strong>The workflow</strong> (<code>npm run spotcheck</code>, <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/scripts/spotcheck.ts"><code>scripts/spotcheck.ts</code></a>, with the
+logic in <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/src/spotcheck.ts"><code>src/spotcheck.ts</code></a>):</p>
 <table>
 <thead>
 <tr>
