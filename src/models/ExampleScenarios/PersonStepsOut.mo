@@ -1,7 +1,7 @@
 within ExampleScenarios;
 // A person steps suddenly into the robot's path, from behind a shelf. Can
 // the robot cope with the surprise?
-model PersonStepsOut
+partial model PersonStepsOut
   "Example: person steps out suddenly"
   // Like vehicle test protocols, the robot travels at a steady speed before
   // the event: nothing is in its path until the person steps out, so it

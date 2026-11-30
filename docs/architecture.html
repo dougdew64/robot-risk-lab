@@ -952,7 +952,7 @@ end SimpleAMR;</code></pre>
 must follow.</p>
 <p class="file">src/models/ExampleScenarios/PersonAhead.mo (abridged)</p>
 <pre><code>within ExampleScenarios;
-model PersonAhead "Example: person standing ahead"
+partial model PersonAhead "Example: person standing ahead"
   replaceable model RobotModel = RiskLab.Interfaces.MobileRobot "The robot under test";
   parameter Real personDistance(unit = "m", min = 0) = 1.0 "Distance from the robot to the person at the start";
   parameter Boolean endWhenRobotStops = true "End the run as soon as the robot has stopped ...";
@@ -973,6 +973,12 @@ equation
   annotation(__RiskLab(bodyRegion = "LowerLeg"));
 end PersonAhead;</code></pre>
 <ul>
+  <li><strong><code>partial</code></strong> marks the scenario as incomplete on purpose, as the
+  interface is. Until a study plugs a robot into the slot, the slot holds only the interface, which
+  has no equations for the robot's position and speed. Modelica requires a model to have as many
+  equations as unknowns before it can be simulated (it must be <em>balanced</em>), and an empty slot
+  leaves the scenario two short. Marking it <code>partial</code> tells Modelica tools, such as the
+  Rumoca extension for VS Code, not to expect it to run on its own.</li>
   <li><strong><code>RobotModel robot(...)</code></strong> puts one robot inside the scenario. From then
   on, the scenario refers to its variables with a dot: <code>robot.x</code>, <code>robot.v</code>,
   <code>robot.m</code>.</li>
@@ -1036,8 +1042,8 @@ incompatible interface, and every result on the page says which versions it used
 
 <p><strong>Finding the robots and scenarios.</strong> Nobody lists them by hand.
 <code>discoverCatalog</code> reads the model files: a model that extends
-<code>RiskLab.Interfaces.MobileRobot</code> is a robot, and a model with a <code>RobotModel</code> slot
-is a scenario. Its description string becomes its title in the page's lists. Anything else this
+<code>RiskLab.Interfaces.MobileRobot</code> is a robot, and a partial model with a
+<code>RobotModel</code> slot is a scenario. Its description string becomes its title in the page's lists. Anything else this
 project needs to know goes in a <em>vendor annotation</em>, the Modelica standard's place for one
 tool's own information. Its name starts with two underscores:</p>
 <pre><code>annotation(__RiskLab(bodyRegion = "LowerLeg"));         <span class="c">// on a scenario: the body region struck</span>

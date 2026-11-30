@@ -1,6 +1,6 @@
 within ExampleScenarios;
 // A person stands still in the robot's path. Does the robot stop in time?
-model PersonAhead
+partial model PersonAhead
   "Example: person standing ahead"
   replaceable model RobotModel = RiskLab.Interfaces.MobileRobot "The robot under test";
   parameter Real personDistance(unit = "m", min = 0) = 1.0

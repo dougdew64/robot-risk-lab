@@ -92,7 +92,10 @@ export function composeStudy({ scenario, robot }, { inputs = [], holdInputsAtZer
  * The robots and scenarios in a library, discovered from the models
  * themselves (design question 6):
  *   - a robot is a model (not partial) that extends RiskLab.Interfaces.MobileRobot;
- *   - a scenario is a model with a replaceable `RobotModel` slot;
+ *   - a scenario is a model with a replaceable `RobotModel` slot. It is
+ *     partial: until a study plugs a robot in, the slot holds only the
+ *     interface, which has no equations for the robot's motion, so the
+ *     scenario can't be simulated on its own;
  *   - each one's title is its Modelica description string;
  *   - properties for this project are in a vendor annotation, the Modelica
  *     standard's place for tool-specific information:
@@ -120,13 +123,16 @@ export function discoverCatalog(library) {
     const code = withoutComments(text);
     const within = code.match(/^\s*within\s+([\w.]+)\s*;/);
     const declaration = code.match(/\b(partial\s+)?model\s+(\w+)\s*("([^"]*)")?/);
-    if (!within || !declaration || declaration[1]) continue;
+    if (!within || !declaration) continue;
+    const partial = Boolean(declaration[1]);
     const model = `${within[1]}.${declaration[2]}`;
     const title = declaration[4] ?? model;
     const properties = vendorAnnotation(code);
     if (new RegExp(`\\bextends\\s+${ROBOT_INTERFACE.replaceAll(".", "\\.")}\\b`).test(code)) {
+      if (partial) continue; // a vendor's shared base, not a robot
       catalog.robots.push({ model, title, ...(properties.controller ? { controller: properties.controller } : {}) });
     } else if (/\breplaceable\s+model\s+RobotModel\b/.test(code)) {
+      if (!partial) throw new Error(`the scenario ${model} must be a partial model: it can't run until a study plugs a robot in`);
       if (!properties.bodyRegion) throw new Error(`the scenario ${model} doesn't name its bodyRegion`);
       catalog.scenarios.push({ model, title, bodyRegion: properties.bodyRegion });
     }

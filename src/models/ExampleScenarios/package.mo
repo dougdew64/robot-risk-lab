@@ -1,6 +1,7 @@
 // Example scenario models, standing in for the test suite an insurer would
 // supply. Each scenario holds the robot under test in a replaceable slot named
-// RobotModel; a study plugs a specific robot into that slot.
+// RobotModel; a study plugs a specific robot into that slot. Each scenario is
+// partial: with the slot empty, it can't run on its own.
 //
 // Like a crash-test protocol, a scenario measures and doesn't rate. It records
 // the robot's speed when it reaches the person (impactSpeed) and the distance

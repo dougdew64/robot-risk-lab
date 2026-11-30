@@ -253,6 +253,16 @@ test("discovery finds a newly added robot and scenario with no other change", ()
   assert.ok(!catalog.robots.some((r) => r.model === "VendorX.Base"), "partial models aren't robots");
 });
 
+test("a scenario must be partial, because it can't run without a robot", () => {
+  const scenario = (/** @type {string} */ prefix) => ({
+    ...library,
+    "InsurerY/package.mo": 'package InsurerY "An insurer"\n  annotation(version = "1.0.0", uses(RiskLab(version = "0.2.0")));\nend InsurerY;',
+    "InsurerY/Wall.mo": `within InsurerY;\n${prefix}model Wall "InsurerY: wall ahead"\n  replaceable model RobotModel = RiskLab.Interfaces.MobileRobot;\n  RobotModel robot;\nequation\n  robot.obstacleDistance = 5 - robot.x;\n  annotation(__RiskLab(bodyRegion = "LowerLeg"));\nend Wall;`,
+  });
+  assert.ok(discoverCatalog(scenario("partial ")).scenarios.some((s) => s.model === "InsurerY.Wall"));
+  assert.throws(() => discoverCatalog(scenario("")), /must be a partial model/);
+});
+
 test("every package declares its version, and the interface version it uses", () => {
   assert.deepEqual(checkVersions(library), { ExampleRobots: "0.1.0", ExampleScenarios: "0.1.0", RiskLab: "0.2.0" });
   assert.deepEqual(packageVersions(library).ExampleRobots.uses, { RiskLab: "0.2.0" });

@@ -100,8 +100,8 @@ person steps suddenly into it.</li>
 <code>model Study extends &lt;scenario&gt;(redeclare model RobotModel = &lt;robot&gt;); end Study;</code>.</li>
 </ul>
 <p>The mechanism is standard Modelica: the interface is a <code>partial model</code>, a robot <code>extends</code> it, and a
-scenario holds the robot in a <code>replaceable model RobotModel</code> slot that a study fills with
-<code>redeclare</code>. Rumoca 0.10.4 supports all of this; <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/study.test.mjs"><code>tests/study.test.mjs</code></a>
+scenario is a <code>partial model</code> holding the robot in a <code>replaceable model RobotModel</code> slot that a
+study fills with <code>redeclare</code>. Rumoca 0.10.4 supports all of this; <a href="https://github.com/dougdew64/robot-risk-lab/blob/main/tests/study.test.mjs"><code>tests/study.test.mjs</code></a>
 checks the results against closed-form answers.</p>
 <hr>
 <h2 id="1-how-detailed-is-the-interface">1. How detailed is the interface?</h2>
@@ -517,7 +517,7 @@ a study plan&#39;s summary, <code>npm run sweep</code>) records the version of e
 robot driven by a controller, the controller&#39;s version, which stands for the robot&#39;s software
 version.</li>
 <li><strong>The catalog is discovered from the models. Implemented.</strong> A model that extends the robot interface is a robot;
-a model with a <code>RobotModel</code> slot is a scenario; titles come from the models&#39; description strings.
+a partial model with a <code>RobotModel</code> slot is a scenario; titles come from the models&#39; description strings.
 Properties for this project are in a <em>vendor annotation</em>, the Modelica standard&#39;s place for
 tool-specific information: <code>annotation(__RiskLab(controller = &quot;...&quot;))</code> on a robot driven by a
 controller, and <code>annotation(__RiskLab(bodyRegion = &quot;...&quot;))</code> on a scenario. Discovery
